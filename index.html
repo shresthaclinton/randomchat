@@ -1064,8 +1064,46 @@ footer { line-height:1.8; }
   .galli-inline-reactions .galli-upload-label{padding:7px 8px!important;font-size:12px!important;min-height:0!important}
   .galli-box-actions .pro-corner-tag,.galli-inline-reactions .pro-corner-tag{font-size:8px}
 }
+/* ===== Send Gifts "Coming Soon" modal ===== */
+html.gsoon-lock,html.gsoon-lock body{overflow:hidden!important}
+.gsoon-overlay{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;
+  background:rgba(12,9,0,.62);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  overscroll-behavior:contain;opacity:0;transition:opacity .22s ease;font-family:Arial,sans-serif}
+.gsoon-overlay[hidden]{display:none!important}
+.gsoon-overlay.gsoon-in{opacity:1}
+.gsoon-card{position:relative;width:min(100%,400px);max-height:calc(100dvh - 32px);overflow-x:hidden;overflow-y:auto;
+  background:#ffe247;color:#171717;border:2px solid #171717;border-radius:24px;padding:22px 22px 22px;text-align:center;
+  box-shadow:0 22px 70px rgba(0,0,0,.55);outline:0;
+  opacity:0;transform:translateY(12px) scale(.92);
+  transition:transform .32s cubic-bezier(.2,.9,.3,1.15),opacity .24s ease}
+.gsoon-in .gsoon-card{opacity:1;transform:none}
+.gsoon-art{display:block;width:min(170px,46%);height:auto;margin:-4px auto 2px;overflow:visible;animation:gsoon-float 3.4s ease-in-out infinite}
+.gsoon-art .gsoon-tw{transform-box:fill-box;transform-origin:center;animation:gsoon-twinkle 2.2s ease-in-out infinite}
+.gsoon-art .gsoon-tw.b{animation-delay:.7s}.gsoon-art .gsoon-tw.c{animation-delay:1.3s}
+@keyframes gsoon-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes gsoon-twinkle{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.62);opacity:.7}}
+.gsoon-title{margin:6px 0 4px;font-size:clamp(23px,6vw,29px);line-height:1.12;font-weight:900;letter-spacing:-.8px}
+.gsoon-sub{margin:0 0 12px;font-size:15px;font-weight:700;color:#39331a}
+.gsoon-body{margin:0 0 14px;padding:12px 14px;background:#fff6c7;border:1.5px solid rgba(23,23,23,.14);border-radius:14px;
+  font-size:14.5px;line-height:1.5;color:#2a2a2a}
+.gsoon-badge{display:inline-block;margin:0 0 10px;padding:8px 18px;border-radius:999px;color:#fff;
+  background:linear-gradient(135deg,#ff9b0a,#ff4c08);font-size:13px;font-weight:900;letter-spacing:2.2px;
+  box-shadow:0 0 0 2px #171717,0 6px 16px rgba(255,115,0,.45);animation:gsoon-pulse 2.4s ease-in-out infinite}
+@keyframes gsoon-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+.gsoon-foot{margin:0 0 16px;font-size:13.5px;font-weight:700;color:#514821}
+.gsoon-btn{display:block;width:100%;padding:14px 18px;border-radius:12px;border:2px solid #0b6428;background:#168a3a;color:#fff;
+  font:800 17px Arial,sans-serif;cursor:pointer;touch-action:manipulation;transition:background .15s,transform .15s}
+.gsoon-btn:hover{background:#10702f;filter:none;transform:translateY(-1px)}
+.gsoon-btn:active{transform:translateY(0)}
+.gsoon-btn:focus-visible{outline:3px solid #171717;outline-offset:3px}
+@media(max-width:420px){.gsoon-card{padding:18px 16px 18px;border-radius:20px}.gsoon-body{font-size:14px;padding:10px 12px}}
+@media(max-height:520px){.gsoon-art{width:96px;margin-bottom:0}}
+@media(prefers-reduced-motion:reduce){
+  .gsoon-overlay,.gsoon-card{transition-duration:.01ms}
+  .gsoon-art,.gsoon-art .gsoon-tw,.gsoon-badge{animation:none}
+}
 </style>
-<meta name="online-galli-build" content="v5.9.12-gift-icons"/>
+<meta name="online-galli-build" content="v5.10.1-gift-pick-coming-soon"/>
 <style>
 .og-connect-board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;background:#1565c0;padding:7px;border-radius:12px;width:min(100%,370px);margin:auto}.og-connect-cell{aspect-ratio:1;border-radius:50%;background:white;border:1px solid #9bbad6;padding:0!important;min-height:0!important}.og-connect-cell.og-disc-red{background:#e53e3e}.og-connect-cell.og-disc-blue{background:#1475f5}.og-connect-cell.og-disc-yellow{background:#f5c518}.og-connect-cell.og-drop-new{position:relative;overflow:visible;z-index:2}
 .og-connect-cell.og-drop-new::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--drop-color);border:1px solid rgba(0,0,0,.12);pointer-events:none;animation:ogConnectDrop .65s cubic-bezier(.22,.78,.35,1) both;will-change:transform}
@@ -3022,9 +3060,10 @@ stickerSelect.addEventListener("change",()=>{
     btn.onclick = () => sendGift(g.id);
     grid.appendChild(btn);
   });
+  // Gifting is not live yet: choosing a gift shows the "Coming Soon" popup. Nothing is sent to the server.
   function sendGift(id) {
-    if (window.socket) window.socket.emit("galli-send-gift", { giftId: id });
     document.getElementById("giftPanel").classList.remove("show");
+    if (window.openGiftSoonModal) window.openGiftSoonModal(document.querySelector(".galli-gift-btn"));
   }
   function showGiftAnim(gift, from) {
     const el = document.getElementById("giftAnim");
@@ -3071,6 +3110,107 @@ stickerSelect.addEventListener("change",()=>{
 })();
 </script>
 
+
+<!-- Send Gifts: "Coming Soon" modal (no gifting, coins or payments are implemented) -->
+<div id="giftSoonModal" class="gsoon-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="gsoonTitle" aria-describedby="gsoonDesc">
+  <div class="gsoon-card" tabindex="-1">
+      <svg class="gsoon-art" viewBox="0 0 160 132" aria-hidden="true" focusable="false">
+        <defs>
+          <radialGradient id="gsGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+          <linearGradient id="gsBox" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffa21c"/><stop offset="1" stop-color="#ff4c08"/></linearGradient>
+          <linearGradient id="gsLid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffbb44"/><stop offset="1" stop-color="#ff6a14"/></linearGradient>
+          <linearGradient id="gsRib" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffbd0"/><stop offset=".5" stop-color="#ffe247"/><stop offset="1" stop-color="#f0a800"/></linearGradient>
+        </defs>
+        <ellipse cx="80" cy="122" rx="42" ry="5" fill="#171717" opacity=".18"/>
+        <circle cx="80" cy="68" r="54" fill="url(#gsGlow)"/>
+        <g stroke="#171717" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+          <rect x="38" y="68" width="84" height="50" rx="7" fill="url(#gsBox)"/>
+          <rect x="31" y="50" width="98" height="24" rx="7" fill="url(#gsLid)"/>
+          <rect x="71" y="68" width="18" height="50" fill="url(#gsRib)"/>
+          <rect x="71" y="50" width="18" height="24" fill="url(#gsRib)"/>
+          <path d="M80 50 C60 22 34 30 45 47 C51 55 70 54 80 50Z" fill="url(#gsRib)"/>
+          <path d="M80 50 C100 22 126 30 115 47 C109 55 90 54 80 50Z" fill="url(#gsRib)"/>
+          <rect x="72" y="41" width="16" height="15" rx="6" fill="url(#gsRib)"/>
+        </g>
+        <path d="M44 73 V108" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".3"/>
+        <path d="M38 57 H66" stroke="#fff" stroke-width="4.5" stroke-linecap="round" opacity=".4"/>
+        <path d="M50 38 C54 34 60 33 65 36 M110 38 C106 34 100 33 95 36" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".7"/>
+        <path class="gsoon-tw" d="M24 32 L27 40 L35 43 L27 46 L24 54 L21 46 L13 43 L21 40Z" fill="#fff" stroke="#171717" stroke-width="2" stroke-linejoin="round"/>
+        <path class="gsoon-tw b" d="M138 20 L140.6 26.4 L147 29 L140.6 31.6 L138 38 L135.4 31.6 L129 29 L135.4 26.4Z" fill="#ff7a00" stroke="#171717" stroke-width="2" stroke-linejoin="round"/>
+        <path class="gsoon-tw c" d="M142 70 L144 75 L149 77 L144 79 L142 84 L140 79 L135 77 L140 75Z" fill="#fff" stroke="#171717" stroke-width="1.8" stroke-linejoin="round"/>
+        <g stroke="#171717" stroke-width="1.8">
+          <circle cx="16" cy="78" r="4.6" fill="#168a3a"/><circle cx="30" cy="104" r="3.6" fill="#ff7a00"/>
+          <circle cx="150" cy="104" r="4.2" fill="#fff"/><circle cx="52" cy="16" r="3.4" fill="#fff"/>
+          <rect x="116" y="8" width="9" height="4.6" rx="1.6" fill="#168a3a" transform="rotate(28 120 10)"/>
+          <rect x="8" y="58" width="8" height="4.2" rx="1.5" fill="#ff7a00" transform="rotate(-32 12 60)"/>
+          <rect x="146" y="48" width="8" height="4.2" rx="1.5" fill="#fff" transform="rotate(40 150 50)"/>
+        </g>
+      </svg>
+    <h2 class="gsoon-title" id="gsoonTitle">🎁 Gifts are on the way!</h2>
+    <p class="gsoon-sub">Make your Galli moments more fun.</p>
+    <p class="gsoon-body" id="gsoonDesc">We’re working on something special. Soon, you’ll be able to surprise people you meet with virtual gifts!</p>
+    <div class="gsoon-badge">COMING SOON</div>
+    <p class="gsoon-foot">Good things are worth waiting for. ❤️</p>
+    <button type="button" class="gsoon-btn" id="gsoonClose">Got it!</button>
+  </div>
+</div>
+<script>
+// Send Gifts "Coming Soon" modal: open/close, Escape, click-outside, scroll lock, focus handling.
+(function(){
+  const overlay=document.getElementById("giftSoonModal");
+  if(!overlay)return;
+  const card=overlay.querySelector(".gsoon-card");
+  const closeBtn=document.getElementById("gsoonClose");
+  const root=document.documentElement, body=document.body;
+  const reduceMotion=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let opener=null, locked=false, closing=false, timer=null, downOnOverlay=false, prevPad="";
+
+  function lockScroll(){
+    if(locked)return;
+    const sw=window.innerWidth-root.clientWidth;          // avoid a layout jump when the scrollbar disappears
+    prevPad=body.style.paddingRight;
+    root.classList.add("gsoon-lock");
+    if(sw>0)body.style.paddingRight=sw+"px";
+    locked=true;
+  }
+  function unlockScroll(){
+    if(!locked)return;
+    root.classList.remove("gsoon-lock");
+    body.style.paddingRight=prevPad;
+    locked=false;
+  }
+  function open(from){
+    clearTimeout(timer); closing=false;
+    opener=from||document.activeElement;
+    overlay.hidden=false;
+    void overlay.offsetWidth;                              // let the browser paint the start state, then animate in
+    lockScroll();
+    overlay.classList.add("gsoon-in");
+    closeBtn.focus({preventScroll:true});
+  }
+  function close(){
+    if(overlay.hidden||closing)return;
+    closing=true;
+    overlay.classList.remove("gsoon-in");
+    timer=setTimeout(()=>{
+      overlay.hidden=true; closing=false; unlockScroll();
+      if(opener&&opener.isConnected&&opener.focus)opener.focus({preventScroll:true});
+    },reduceMotion?0:260);
+  }
+  closeBtn.addEventListener("click",close);
+  // click outside the card closes it (but not a drag that merely ends on the backdrop)
+  overlay.addEventListener("pointerdown",e=>{downOnOverlay=(e.target===overlay);});
+  overlay.addEventListener("click",e=>{if(e.target===overlay&&downOnOverlay)close();downOnOverlay=false;});
+  document.addEventListener("keydown",e=>{
+    if(overlay.hidden)return;
+    if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close();}
+    else if(e.key==="Tab"){e.preventDefault();closeBtn.focus({preventScroll:true});}   // keep focus inside the dialog
+  },true);
+  // stop the page behind from scrolling by touch (iOS); the card itself may still scroll
+  overlay.addEventListener("touchmove",e=>{if(!card.contains(e.target))e.preventDefault();},{passive:false});
+  window.openGiftSoonModal=open;
+})();
+</script>
 <script>
 // Desktop compact controls
 (function(){
