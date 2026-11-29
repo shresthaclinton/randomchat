@@ -1102,8 +1102,19 @@ html.gsoon-lock,html.gsoon-lock body{overflow:hidden!important}
   .gsoon-overlay,.gsoon-card{transition-duration:.01ms}
   .gsoon-art,.gsoon-art .gsoon-tw,.gsoon-badge{animation:none}
 }
+/* Board games: Last roll sits under the board; Ludo safe stars */
+.og-last-roll{margin:6px 0 2px;text-align:center;font-weight:800;font-size:14px}
+.og-six-rule{font-weight:700}
+.og-ludo-square.og-ludo-safe{position:relative}
+.og-safe-star{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:1;pointer-events:none;line-height:1;
+  font-size:clamp(11px,3.6vw,19px);color:#8f8f8f;text-shadow:0 1px 0 rgba(255,255,255,.7)}
+.og-ludo-safe.og-start-green{background:#8fe39a!important}
+.og-ludo-safe.og-start-red{background:#ff9a9a!important}
+.og-ludo-safe.og-start-blue{background:#8cc2ff!important}
+.og-ludo-safe.og-start-yellow{background:#ffe27a!important}
+.og-ludo-safe[class*="og-start-"] .og-safe-star{color:#fff;text-shadow:0 0 2px rgba(0,0,0,.55)}
 </style>
-<meta name="online-galli-build" content="v5.10.1-gift-pick-coming-soon"/>
+<meta name="online-galli-build" content="v5.11.0-board-games-ui"/>
 <style>
 .og-connect-board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;background:#1565c0;padding:7px;border-radius:12px;width:min(100%,370px);margin:auto}.og-connect-cell{aspect-ratio:1;border-radius:50%;background:white;border:1px solid #9bbad6;padding:0!important;min-height:0!important}.og-connect-cell.og-disc-red{background:#e53e3e}.og-connect-cell.og-disc-blue{background:#1475f5}.og-connect-cell.og-disc-yellow{background:#f5c518}.og-connect-cell.og-drop-new{position:relative;overflow:visible;z-index:2}
 .og-connect-cell.og-drop-new::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--drop-color);border:1px solid rgba(0,0,0,.12);pointer-events:none;animation:ogConnectDrop .65s cubic-bezier(.22,.78,.35,1) both;will-change:transform}
@@ -2086,6 +2097,10 @@ function ogMusicStop(){if(ogMusicTimer){clearInterval(ogMusicTimer);ogMusicTimer
 function ogAudioControl(container){const wrap=document.createElement('div');wrap.className='og-game-audio';const btn=document.createElement('button');btn.type='button';btn.textContent=ogMusicEnabled?'♫ Music: On':'♫ Music: Off';btn.onclick=()=>{ogMusicEnabled=!ogMusicEnabled;if(ogMusicEnabled)ogMusicStart();else ogMusicStop();btn.textContent=ogMusicEnabled?'♫ Music: On':'♫ Music: Off';btn.blur()};wrap.appendChild(btn);container.appendChild(wrap)}
 function ogMakeDie(container,enabled,click){const b=document.createElement('button');b.type='button';b.className='og-board-die';b.textContent='⚄';b.title='Roll the dice';b.setAttribute('aria-label','Roll the dice');b.disabled=!enabled;b.onclick=()=>{ogDiceSound();b.classList.add('rolling');b.blur();click()};container.appendChild(b)}
 let ogPreviousSnakeState=null;
+function ogLastRollLine(state){
+ if(!state.lastRoll)return null;
+ const d=document.createElement('p');d.className='og-last-roll';d.textContent='🎲 Last roll: '+state.lastRoll;return d;
+}
 let ogSnakeAnimationFrame=0;
 function renderBoardGame(state){
  const ogScrollBefore=window.scrollY;
@@ -2143,6 +2158,8 @@ function renderBoardGame(state){
    }
   }
   holder.appendChild(svg);ogMakeDie(holder,state.canRoll&&!state.finished,()=>socket.emit('galli-board-roll',{}));extraGameChoices.appendChild(holder);
+  {const lr=ogLastRollLine(state);if(lr)extraGameChoices.appendChild(lr);}
+  {const rule=document.createElement('p');rule.className='og-board-legend og-six-rule';rule.textContent='🎲 Roll a 6 to roll again!';extraGameChoices.appendChild(rule);}
   // Animate the exact jump from its starting square to its destination at a readable pace.
   if(ogPriorPositions){
    for(let player=0;player<2;player++){
@@ -2183,11 +2200,20 @@ function renderBoardGame(state){
   const path=[];
   for(let y=14;y>=9;y--)path.push([6,y]);for(let x=5;x>=0;x--)path.push([x,8]);path.push([0,7],[0,6]);for(let x=1;x<=5;x++)path.push([x,6]);for(let y=5;y>=0;y--)path.push([6,y]);path.push([7,0],[8,0]);for(let y=1;y<=5;y++)path.push([8,y]);for(let x=9;x<=14;x++)path.push([x,6]);path.push([14,7],[14,8]);for(let x=13;x>=9;x--)path.push([x,8]);for(let y=9;y<=14;y++)path.push([8,y]);path.push([7,14]);
   const board=document.createElement('div');board.className='og-ludo-board';
+  const pathIndex=new Map(path.map((c,i)=>[c[0]+','+c[1],i]));
+  const safeIdx=new Set([0,13,26,39,8,21,34,47]);                       // starts + stars (start + 8)
+  const startTint={0:'green',13:'red',26:'blue',39:'yellow'};
   const coords=(player,pos)=>{if(pos===0)return null;if(pos===57)return [7,7];if(pos>=52)return [7,player===0?pos-51:14-(pos-51)];return path[((player===0?26:0)+pos-1)%52]};
   for(let y=0;y<15;y++)for(let x=0;x<15;x++){
    const cell=document.createElement('div');cell.className='og-ludo-square';cell.style.gridColumn=x+1;cell.style.gridRow=y+1;
    const home=(x<6&&y<6)?'red':(x>8&&y<6)?'blue':(x<6&&y>8)?'green':(x>8&&y>8)?'yellow':null;
    const isPath=path.some(c=>c[0]===x&&c[1]===y);
+   const pi=pathIndex.get(x+','+y);
+   if(pi!==undefined&&safeIdx.has(pi)){
+    cell.classList.add('og-ludo-safe');cell.title='Safe square';
+    if(startTint[pi])cell.classList.add('og-start-'+startTint[pi]);
+    const star=document.createElement('span');star.className='og-safe-star';star.textContent='★';star.setAttribute('aria-hidden','true');cell.appendChild(star);
+   }
    if(home)cell.classList.add('og-home-'+home);
    if(x>=6&&x<=8&&y>=6&&y<=8)cell.classList.add('og-ludo-center');
    if(isPath)cell.classList.add('og-ludo-path');
@@ -2223,11 +2249,11 @@ function renderBoardGame(state){
   const center=document.createElementNS('http://www.w3.org/2000/svg','svg');center.setAttribute('viewBox','0 0 100 100');center.setAttribute('class','og-ludo-center-art');for(const [pts,color] of [['0,0 100,0 50,50','#086bdc'],['100,0 100,100 50,50','#f9d427'],['0,100 100,100 50,50','#079a28'],['0,0 0,100 50,50','#ed1515']]){const poly=document.createElementNS('http://www.w3.org/2000/svg','polygon');poly.setAttribute('points',pts);poly.setAttribute('fill',color);center.appendChild(poly)}board.appendChild(center);
   ogMakeDie(board,state.canRoll&&!state.finished,()=>socket.emit('galli-board-roll',{token:ogSelectedLudoToken}));
   extraGameChoices.appendChild(board);
-  const key=document.createElement('p');key.className='og-board-legend';key.textContent='🔵 Blue vs 🟢 Green · Select a token, then roll the dice on the board';extraGameChoices.appendChild(key);
+  {const lr=ogLastRollLine(state);if(lr)extraGameChoices.appendChild(lr);}
+  const key=document.createElement('p');key.className='og-board-legend';key.textContent='🔵 Blue vs 🟢 Green · ★ marks a safe square · Select a token, then roll the dice on the board';extraGameChoices.appendChild(key);
   if(state.canRoll&&!state.finished){const choices=document.createElement('div');choices.className='og-ludo-actions';state.tokens[state.you].forEach((pos,i)=>{
    const b=document.createElement('button');b.textContent='Gotti '+(i+1)+(pos===0?' · Home':pos===57?' · Finished':'');b.disabled=pos===57;b.classList.toggle('selected',ogSelectedLudoToken===i);b.onclick=()=>{ogSelectedLudoToken=i;choices.querySelectorAll('button').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');b.blur()};choices.appendChild(b)});extraGameChoices.appendChild(choices)}
  }
- if(state.lastRoll){const d=document.createElement('p');d.textContent='🎲 Last roll: '+state.lastRoll;extraGameChoices.appendChild(d);}
 
 
  playAgainGameBtn.hidden=!state.finished;playAgainGameBtn.disabled=false;
