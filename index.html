@@ -1113,8 +1113,15 @@ html.gsoon-lock,html.gsoon-lock body{overflow:hidden!important}
 .og-ludo-safe.og-start-blue{background:#8cc2ff!important}
 .og-ludo-safe.og-start-yellow{background:#ffe27a!important}
 .og-ludo-safe[class*="og-start-"] .og-safe-star{color:#fff;text-shadow:0 0 2px rgba(0,0,0,.55)}
+/* Ludo: tap a glowing gotti to move it after rolling */
+.og-ludo-token.movable{cursor:pointer;touch-action:manipulation;z-index:8;box-shadow:0 0 0 2px #fff,0 0 0 4px #ffb900,0 0 10px 3px rgba(255,185,0,.9);animation:og-movable 1s ease-in-out infinite}
+.og-ludo-token.movable::after{content:"";position:absolute;inset:-9px;border-radius:50%}
+.og-ludo-base .base-dot.movable{cursor:pointer;box-shadow:0 0 0 3px #fff,0 0 0 6px #ffb900,0 0 12px 4px rgba(255,185,0,.9)!important;animation:og-movable 1s ease-in-out infinite}
+.og-ludo-base .base-dot.active:not(.movable){cursor:default}
+@keyframes og-movable{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+@media(prefers-reduced-motion:reduce){.og-ludo-token.movable,.og-ludo-base .base-dot.movable{animation:none}}
 </style>
-<meta name="online-galli-build" content="v5.11.0-board-games-ui"/>
+<meta name="online-galli-build" content="v5.12.0-ludo-rules"/>
 <style>
 .og-connect-board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;background:#1565c0;padding:7px;border-radius:12px;width:min(100%,370px);margin:auto}.og-connect-cell{aspect-ratio:1;border-radius:50%;background:white;border:1px solid #9bbad6;padding:0!important;min-height:0!important}.og-connect-cell.og-disc-red{background:#e53e3e}.og-connect-cell.og-disc-blue{background:#1475f5}.og-connect-cell.og-disc-yellow{background:#f5c518}.og-connect-cell.og-drop-new{position:relative;overflow:visible;z-index:2}
 .og-connect-cell.og-drop-new::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--drop-color);border:1px solid rgba(0,0,0,.12);pointer-events:none;animation:ogConnectDrop .65s cubic-bezier(.22,.78,.35,1) both;will-change:transform}
@@ -2099,7 +2106,7 @@ function ogMakeDie(container,enabled,click){const b=document.createElement('butt
 let ogPreviousSnakeState=null;
 function ogLastRollLine(state){
  if(!state.lastRoll)return null;
- const d=document.createElement('p');d.className='og-last-roll';d.textContent='🎲 Last roll: '+state.lastRoll;return d;
+ const d=document.createElement('p');d.className='og-last-roll';d.textContent='🎲 Last roll: '+state.lastRoll+(state.note==='no-move'?' · no gotti could move':'');return d;
 }
 let ogSnakeAnimationFrame=0;
 function renderBoardGame(state){
@@ -2116,7 +2123,7 @@ function renderBoardGame(state){
  activeGameTitle.textContent=gameTitles[state.type];extraGameChoices.replaceChildren();
  ogAudioControl(extraGameChoices);
  const info=document.createElement('p');info.className='galli-question';
- info.textContent=state.finished?(state.winner===state.you?'You won! 🎉':'Stranger won!'):(state.canRoll?'Your turn — roll the dice':'Waiting for stranger to roll');
+ info.textContent=state.finished?(state.winner===state.you?'You won! 🎉':'Stranger won!'):(state.canMove?'Tap a glowing gotti to move it':state.canRoll?'Your turn — roll the dice':'Waiting for stranger');
  extraGameChoices.appendChild(info);
  if(state.type==='snakes'){
   const jumps={4:14,9:31,20:38,28:84,40:59,51:67,63:81,71:91,17:7,54:34,62:19,64:60,87:24,93:73,95:75,99:78};
@@ -2201,9 +2208,9 @@ function renderBoardGame(state){
   for(let y=14;y>=9;y--)path.push([6,y]);for(let x=5;x>=0;x--)path.push([x,8]);path.push([0,7],[0,6]);for(let x=1;x<=5;x++)path.push([x,6]);for(let y=5;y>=0;y--)path.push([6,y]);path.push([7,0],[8,0]);for(let y=1;y<=5;y++)path.push([8,y]);for(let x=9;x<=14;x++)path.push([x,6]);path.push([14,7],[14,8]);for(let x=13;x>=9;x--)path.push([x,8]);for(let y=9;y<=14;y++)path.push([8,y]);path.push([7,14]);
   const board=document.createElement('div');board.className='og-ludo-board';
   const pathIndex=new Map(path.map((c,i)=>[c[0]+','+c[1],i]));
-  const safeIdx=new Set([0,13,26,39,8,21,34,47]);                       // starts + stars (start + 8)
-  const startTint={0:'green',13:'red',26:'blue',39:'yellow'};
-  const coords=(player,pos)=>{if(pos===0)return null;if(pos===57)return [7,7];if(pos>=52)return [7,player===0?pos-51:14-(pos-51)];return path[((player===0?26:0)+pos-1)%52]};
+  const safeIdx=new Set([1,14,27,40,9,22,35,48]);                       // 4 start squares + 4 stars (start + 8)
+  const startTint={1:'green',14:'red',27:'blue',40:'yellow'};
+  const coords=(player,pos)=>{if(pos===0)return null;if(pos===57)return [7,7];if(pos>=52)return [7,player===0?pos-51:14-(pos-51)];return path[((player===0?27:1)+pos-1)%52]};
   for(let y=0;y<15;y++)for(let x=0;x<15;x++){
    const cell=document.createElement('div');cell.className='og-ludo-square';cell.style.gridColumn=x+1;cell.style.gridRow=y+1;
    const home=(x<6&&y<6)?'red':(x>8&&y<6)?'blue':(x<6&&y>8)?'green':(x>8&&y>8)?'yellow':null;
@@ -2219,10 +2226,10 @@ function renderBoardGame(state){
    if(isPath)cell.classList.add('og-ludo-path');
    if(x===7&&y>=9&&y<=13)cell.classList.add('og-ludo-green-lane');
    if(x===7&&y>=1&&y<=5)cell.classList.add('og-ludo-blue-lane');
-   if((x===6&&y===14)||(x===8&&y===0))cell.classList.add('og-ludo-start');
+   if((x===6&&y===13)||(x===8&&y===1))cell.classList.add('og-ludo-start');
    for(let player=0;player<2;player++)state.tokens[player].forEach((pos,i)=>{
     const at=pos===0? (player===0?[[10,1],[13,1],[10,4],[13,4]][i]:[[1,10],[4,10],[1,13],[4,13]][i]):coords(player,pos);
-    if(pos!==0&&at&&at[0]===x&&at[1]===y){const token=document.createElement('span');token.className='og-ludo-token '+(player===0?'og-blue-token':'og-green-token');token.textContent=String(i+1);token.title=(player===state.you?'Your':'Stranger’s')+' token '+(i+1);cell.appendChild(token)}
+    if(pos!==0&&at&&at[0]===x&&at[1]===y){const token=document.createElement('span');token.className='og-ludo-token '+(player===0?'og-blue-token':'og-green-token');token.textContent=String(i+1);token.title=(player===state.you?'Your':'Stranger’s')+' token '+(i+1);if(player===state.you&&state.canMove&&Array.isArray(state.movable)&&state.movable.includes(i)){token.classList.add('movable');token.setAttribute('role','button');token.tabIndex=0;token.title+=' — tap to move';const go=()=>socket.emit('galli-ludo-move',{token:i});token.addEventListener('click',go);token.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}})}cell.appendChild(token)}
    });board.appendChild(cell);
   }
   // Decorative home trays and classic four-color central finish.
@@ -2233,11 +2240,10 @@ function renderBoardGame(state){
     if(color==='blue'||color==='green'){
      const p=color==='blue'?0:1,home=state.tokens[p][i]===0;
      dot.classList.add(home?'active':'moved');
-     if(home&&p===state.you&&state.canRoll&&!state.finished){
-      dot.setAttribute('role','button');dot.tabIndex=0;
-      if(ogSelectedLudoToken===i)dot.classList.add('selected');
-      const select=()=>{ogSelectedLudoToken=i;board.querySelectorAll('.base-dot.selected').forEach(d=>d.classList.remove('selected'));dot.classList.add('selected');extraGameChoices.querySelectorAll('.og-ludo-actions button').forEach((b,j)=>b.classList.toggle('selected',j===i));};
-      dot.addEventListener('click',select);dot.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select()}});
+     if(home&&p===state.you&&state.canMove&&Array.isArray(state.movable)&&state.movable.includes(i)){
+      dot.classList.add('movable');dot.setAttribute('role','button');dot.tabIndex=0;
+      const go=()=>socket.emit('galli-ludo-move',{token:i});
+      dot.addEventListener('click',go);dot.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}});
      }
      dot.title=color+' gotti '+(i+1)+(home?' at home':' on track');
      dot.setAttribute('aria-label',dot.title);
@@ -2247,12 +2253,10 @@ function renderBoardGame(state){
    board.appendChild(base);
   }
   const center=document.createElementNS('http://www.w3.org/2000/svg','svg');center.setAttribute('viewBox','0 0 100 100');center.setAttribute('class','og-ludo-center-art');for(const [pts,color] of [['0,0 100,0 50,50','#086bdc'],['100,0 100,100 50,50','#f9d427'],['0,100 100,100 50,50','#079a28'],['0,0 0,100 50,50','#ed1515']]){const poly=document.createElementNS('http://www.w3.org/2000/svg','polygon');poly.setAttribute('points',pts);poly.setAttribute('fill',color);center.appendChild(poly)}board.appendChild(center);
-  ogMakeDie(board,state.canRoll&&!state.finished,()=>socket.emit('galli-board-roll',{token:ogSelectedLudoToken}));
+  ogMakeDie(board,state.canRoll&&!state.finished,()=>socket.emit('galli-board-roll',{}));
   extraGameChoices.appendChild(board);
   {const lr=ogLastRollLine(state);if(lr)extraGameChoices.appendChild(lr);}
-  const key=document.createElement('p');key.className='og-board-legend';key.textContent='🔵 Blue vs 🟢 Green · ★ marks a safe square · Select a token, then roll the dice on the board';extraGameChoices.appendChild(key);
-  if(state.canRoll&&!state.finished){const choices=document.createElement('div');choices.className='og-ludo-actions';state.tokens[state.you].forEach((pos,i)=>{
-   const b=document.createElement('button');b.textContent='Gotti '+(i+1)+(pos===0?' · Home':pos===57?' · Finished':'');b.disabled=pos===57;b.classList.toggle('selected',ogSelectedLudoToken===i);b.onclick=()=>{ogSelectedLudoToken=i;choices.querySelectorAll('button').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');b.blur()};choices.appendChild(b)});extraGameChoices.appendChild(choices)}
+  const key=document.createElement('p');key.className='og-board-legend';key.textContent='🔵 Blue vs 🟢 Green · Roll a 1 to bring a gotti out · Roll the dice, then tap the gotti you want to move · ★ safe squares · Roll a 6 to roll again';extraGameChoices.appendChild(key);
  }
 
 
