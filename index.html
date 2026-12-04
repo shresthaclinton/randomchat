@@ -1459,8 +1459,6 @@ html.gsoon-lock,html.gsoon-lock body{overflow:hidden!important}
  else mobileQuery.addListener(function(){positionBillboard();positionSafety();});
 })();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/nsfwjs@2.4.2/dist/nsfwjs.min.js"></script>
 <script src="/socket.io/socket.io.js"></script>
 <script>
 const socket = io(); window.socket = socket;
@@ -1511,7 +1509,12 @@ function requestMatch() {
 
 const statusBox = document.getElementById("status");
 
-let localStream = null; window.localStream = localStream;
+let localStream = null;
+Object.defineProperty(window, "localStream", {
+  configurable: true,
+  get() { return localStream; },
+  set(value) { localStream = value; }
+});
 let peer = null;
 let partnerId = null;
 let isMuted = false;
@@ -1636,6 +1639,8 @@ async function startChat() {
     });
 
     localVideo.srcObject = localStream;
+    window.galliEntered = true;
+    window.dispatchEvent(new Event("galli-entered"));
     console.log("[FaceStickers] Camera ready, ensuring MediaPipe preload + warm-up");
     preloadFaceMesh().then(() => warmupFaceMesh()).catch(()=>{});
     startFaceEffects();

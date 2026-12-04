@@ -6,8 +6,16 @@ const crypto = require("node:crypto");
 const { Server } = require("socket.io");
 const { Pool } = require("pg");
 
+const unitTest = process.env.NSFW_UNIT_TEST === "1";
+function logSafe(label, error) {
+  const message = error && error.message ? String(error.message).slice(0, 300) : "unknown";
+  console.error(label, message.replace(/[a-f0-9-]{8,}/gi, "[id]"));
+}
+process.on("unhandledRejection", (error) => logSafe("UNHANDLED_REJECTION", error));
+process.on("uncaughtException", (error) => logSafe("UNCAUGHT_EXCEPTION", error));
+
 // Database is required: do not silently lose moderation records.
-if (!process.env.DATABASE_URL) {
+if (!process.env.DATABASE_URL && !unitTest) {
   console.error("DATABASE_URL is missing. Configure a PostgreSQL database in Render.");
   process.exit(1);
 }
@@ -26,8 +34,11 @@ function normalizeDatabaseUrl(raw) {
     return raw;
   }
 }
-const pool = new Pool({ connectionString: normalizeDatabaseUrl(process.env.DATABASE_URL), max: 5,
+const pool = unitTest
+  ? { query: async () => ({ rows: [{ id: 1, n: 0 }], rowCount: 1 }) }
+  : new Pool({ connectionString: normalizeDatabaseUrl(process.env.DATABASE_URL), max: 5,
   ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: true } : undefined });
+let dbQuery = (text, params) => pool.query(text, params);
 async function initializeDatabase() {
   await pool.query(`CREATE TABLE IF NOT EXISTS moderation_reports (
     id BIGSERIAL PRIMARY KEY, time TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -38,6 +49,10 @@ async function initializeDatabase() {
   await pool.query(`ALTER TABLE moderation_reports ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'pending'`);
   await pool.query(`CREATE TABLE IF NOT EXISTS moderation_bans (
     client_id TEXT PRIMARY KEY, until_at TIMESTAMPTZ NOT NULL)`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS moderation_ip_clients (
+    ip_hash TEXT NOT NULL, client_id TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (ip_hash, client_id))`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS moderation_ip_clients_hash_idx ON moderation_ip_clients(ip_hash)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS moderation_blocks (
     pair_key TEXT PRIMARY KEY)`);
   // Anonymous, persistent analytics; browser IDs already exist for moderation.
@@ -381,6 +396,31 @@ const server = http.createServer(async (req, res) => {
       });
       return;
     }
+    if (url.pathname === "/api/admin/unban" && req.method === "POST") {
+      let body = "";
+      req.on("data", chunk => { body += chunk; if (body.length > 2048) req.destroy(); });
+      req.on("end", () => {
+        let input;
+        try { input = JSON.parse(body); } catch { input = {}; }
+        const clientId = input.clientId;
+        if (typeof clientId !== "string" || !idPattern.test(clientId)) {
+          res.writeHead(400, { "Content-Type": "application/json" }); res.end(JSON.stringify({ ok: false, error: "Invalid user ID" })); return;
+        }
+        pool.query("DELETE FROM moderation_bans WHERE client_id = $1", [clientId]).then(() => {
+          bannedIds.delete(clientId);
+          console.log("ADMIN_UNBAN");
+          res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify({ ok: true }));
+        }).catch(error => { console.error("UNBAN_DB_ERROR", error); res.writeHead(503); res.end(JSON.stringify({ ok: false, error: "Database unavailable" })); });
+      });
+      return;
+    }
+    if (url.pathname === "/api/admin/holds" && req.method === "GET") {
+      const now = Date.now();
+      const holds = [...bannedIds].filter(([, until]) => until > now).map(([clientId, until]) => ({ clientId, until: new Date(until).toISOString() }));
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify({ ok: true, holds }));
+      return;
+    }
     res.writeHead(404); res.end("Not found"); return;
   }
   if (req.method === "GET" && url.pathname === "/robots.txt") {
@@ -472,7 +512,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 // Attach Socket.IO to the same HTTP server
-const io = new Server(server);
+const io = new Server(server, { maxHttpBufferSize: 200 * 1024 });
 
 // Users waiting to be matched
 const waiting = [];
@@ -644,6 +684,169 @@ function rateLimited(map, id, limit, windowMs) {
   if (history.length >= limit) { map.set(id, history); return true; }
   history.push(now); map.set(id, history); return false;
 }
+
+function asObject(value) {
+  if (value == null || typeof value !== "object" || Array.isArray(value)) return {};
+  return value;
+}
+function holdMessage() {
+  const email = process.env.SAFETY_CONTACT_EMAIL || "";
+  if (typeof email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length < 80) {
+    return "Access is on hold for 24 hours pending review. If this is a mistake, email " + email + ".";
+  }
+  return "Access is on hold for 24 hours pending review. If this is a mistake, use the safety contact in the Community Guidelines.";
+}
+function clientIp(socket) {
+  const fwd = socket.handshake && socket.handshake.headers && socket.handshake.headers["x-forwarded-for"];
+  if (typeof fwd === "string" && fwd.length > 0 && fwd.length < 200) return fwd.split(",")[0].trim();
+  return (socket.handshake && socket.handshake.address) || "";
+}
+function ipHash(ip) {
+  const secret = process.env.BAN_IP_HMAC_SECRET || "";
+  if (typeof secret !== "string" || secret.length < 16 || !ip) return null;
+  return crypto.createHmac("sha256", secret).update(String(ip)).digest("hex");
+}
+const NSFW_CLASSES = ["Porn", "Hentai", "Sexy", "Neutral", "Drawing"];
+function sanitizeNsfwPayload(value) {
+  const data = asObject(value);
+  if (value == null || typeof value !== "object" || Array.isArray(value)) return null;
+  const confidence = data.confidence;
+  if (typeof confidence !== "number" || !Number.isFinite(confidence) || confidence < 0 || confidence > 1) return null;
+  const category = NSFW_CLASSES.includes(data.category) ? data.category : "";
+  const scores = {};
+  const rawScores = asObject(data.scores);
+  if (data.scores && typeof data.scores === "object" && !Array.isArray(data.scores)) {
+    for (const name of NSFW_CLASSES) {
+      const n = rawScores[name];
+      if (typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1) scores[name] = Math.round(n * 1000) / 1000;
+    }
+  }
+  const strikes = typeof data.strikes === "number" && Number.isFinite(data.strikes) ? Math.max(0, Math.min(20, Math.floor(data.strikes))) : 0;
+  const packed = JSON.stringify({ confidence: Math.round(confidence * 1000) / 1000, category, scores, strikes, at: Date.now() });
+  return { confidence, category, scores, strikes, description: packed.length > 1000 ? packed.slice(0, 1000) : packed };
+}
+const nsfwRemoteHits = [];
+const nsfwRemoteTimes = new Map();
+const nsfwLocalTimes = new Map();
+const nsfwReporterTargets = new Map();
+function evaluateRemoteReports(reportedId, reporterId, confidence, now) {
+  const windowMs = 15 * 60 * 1000;
+  for (let i = nsfwRemoteHits.length - 1; i >= 0; i--) {
+    if (now - nsfwRemoteHits[i].at > windowMs) nsfwRemoteHits.splice(i, 1);
+  }
+  if (confidence >= 0.5) nsfwRemoteHits.push({ reportedId, reporterId, at: now, confidence });
+  const reporters = new Set();
+  for (const hit of nsfwRemoteHits) {
+    if (hit.reportedId === reportedId && now - hit.at <= windowMs && hit.confidence >= 0.5) reporters.add(hit.reporterId);
+  }
+  return { hold: reporters.size >= 2, reporters: reporters.size };
+}
+function noteReporterSpread(reporterId, reportedId, now) {
+  const windowMs = 10 * 60 * 1000;
+  const history = (nsfwReporterTargets.get(reporterId) || []).filter(item => now - item.at < windowMs);
+  history.push({ id: reportedId, at: now });
+  nsfwReporterTargets.set(reporterId, history);
+  const distinct = new Set(history.map(item => item.id));
+  if (distinct.size >= 4) console.warn("NSFW_REPORTER_FLAG", { partners: distinct.size });
+}
+async function placeHold(clientId, ms) {
+  const until = Date.now() + ms;
+  const next = Math.max(bannedIds.get(clientId) || 0, until);
+  await dbQuery(`INSERT INTO moderation_bans (client_id, until_at) VALUES ($1, $2)
+    ON CONFLICT (client_id) DO UPDATE SET until_at = GREATEST(moderation_bans.until_at, EXCLUDED.until_at)`,
+    [clientId, new Date(next)]);
+  bannedIds.set(clientId, next);
+}
+async function rememberReport(report) {
+  const result = await dbQuery(`INSERT INTO moderation_reports (reason, reporter, reported, reported_client_id, reporter_client_id, description, status)
+    VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+    [report.reason, report.reporter, report.reported, report.reportedClientId, report.reporterClientId, report.description, report.status]);
+  report.id = String(result.rows[0].id);
+  report.time = new Date().toISOString();
+  reports.push(report);
+  if (reports.length > 500) reports.shift();
+}
+async function noteIpClient(socket, clientId) {
+  const hash = ipHash(clientIp(socket));
+  if (!hash) return;
+  await dbQuery(`INSERT INTO moderation_ip_clients (ip_hash, client_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [hash, clientId]);
+}
+async function ipEvasionHold(socket, clientId) {
+  const hash = ipHash(clientIp(socket));
+  if (!hash) return false;
+  const result = await dbQuery(`SELECT COUNT(DISTINCT c.client_id)::int AS n
+    FROM moderation_ip_clients c
+    JOIN moderation_bans b ON b.client_id = c.client_id
+    WHERE c.ip_hash = $1 AND b.until_at > NOW() AND c.client_id <> $2`, [hash, clientId]);
+  if ((result.rows[0] && result.rows[0].n) >= 2) {
+    await placeHold(clientId, 30 * 60 * 1000);
+    return true;
+  }
+  return false;
+}
+function disconnectHeld(clientId, message) {
+  for (const sock of io.sockets.sockets.values()) {
+    if (sock.data.clientId === clientId) {
+      sock.emit("moderation-warning", message);
+      sock.disconnect(true);
+    }
+  }
+}
+async function handleNsfwLocalViolation(socket, raw) {
+  try {
+    const evidence = sanitizeNsfwPayload(raw);
+    if (!evidence) return { ignored: true };
+    const clientId = socket.data.clientId;
+    if (!clientId) return { ignored: true };
+    if (rateLimited(nsfwLocalTimes, clientId, 3, 60 * 60 * 1000)) return { limited: true };
+    await placeHold(clientId, 24 * 60 * 60 * 1000);
+    await noteIpClient(socket, clientId);
+    await rememberReport({
+      reason: "NSFW auto-detection (local)", reporter: "system", reported: clientId,
+      reportedClientId: clientId, reporterClientId: clientId, description: evidence.description, status: "pending"
+    });
+    socket.emit("moderation-warning", holdMessage());
+    socket.disconnect(true);
+    console.log("NSFW_LOCAL_HOLD");
+    return { hold: true, status: "pending" };
+  } catch (error) {
+    logSafe("NSFW_LOCAL_ERROR", error);
+    return { error: true };
+  }
+}
+async function handleNsfwRemoteReport(socket, raw) {
+  try {
+    const evidence = sanitizeNsfwPayload(raw);
+    if (!evidence) return { ignored: true };
+    const partner = partners.get(socket.id);
+    if (!partner) return { ignored: true };
+    const other = io.sockets.sockets.get(partner);
+    const reporterId = socket.data.clientId;
+    const reportedId = other && other.data.clientId;
+    if (!reporterId || !reportedId || reporterId === reportedId) return { ignored: true };
+    const started = chatStarts.get(pairKey(socket.id, partner)) || 0;
+    if (!started || Date.now() - started < 5000) return { ignored: true, reason: "too-soon" };
+    if (rateLimited(nsfwRemoteTimes, reporterId, 6, 10 * 60 * 1000)) return { limited: true };
+    noteReporterSpread(reporterId, reportedId, Date.now());
+    await rememberReport({
+      reason: "NSFW auto-detection (remote)", reporter: reporterId, reported: reportedId,
+      reportedClientId: reportedId, reporterClientId: reporterId, description: evidence.description, status: "pending"
+    });
+    const decision = evaluateRemoteReports(reportedId, reporterId, evidence.confidence, Date.now());
+    if (decision.hold) {
+      await placeHold(reportedId, 24 * 60 * 60 * 1000);
+      await noteIpClient(other, reportedId);
+      disconnectHeld(reportedId, holdMessage());
+      console.log("NSFW_REMOTE_HOLD", { reporters: decision.reporters });
+    } else {
+      console.log("NSFW_REMOTE_PENDING");
+    }
+    return { saved: true, status: "pending", hold: decision.hold };
+  } catch (error) {
+    logSafe("NSFW_REMOTE_ERROR", error);
+    return { error: true };
+  }
+}
 function eligible(a, b) {
   if (!a.data.clientId || !b.data.clientId) return false;
   if ((bannedIds.get(a.data.clientId) || 0) > Date.now() || (bannedIds.get(b.data.clientId) || 0) > Date.now()) return false;
@@ -769,25 +972,35 @@ io.on("connection", (socket) => {
   socket.data.owner=false;
   socket.data.proVerified=false; // Paid subscription validation is not yet implemented.
   socket.emit("galli-pro-preview-status",{enabled:false});
-  socket.on('galli-owner-auth',({ticket}={})=>{socket.data.owner=validateOwnerTicket(ticket);socket.emit('galli-owner-status',{unlocked:socket.data.owner});});
+  socket.on('galli-owner-auth',(payload)=>{const {ticket}=asObject(payload);socket.data.owner=validateOwnerTicket(ticket);socket.emit('galli-owner-status',{unlocked:socket.data.owner});});
 
   socket.data.ready = false;
   socket.data.clientId = null;
   socket.data.blocked = [];
   socket.data.supporterTeam = "";
-  socket.on("identify", ({ clientId, blocked } = {}) => {
+  socket.on("identify", (payload) => {
+    const { clientId, blocked } = asObject(payload);
     if (typeof clientId !== "string" || !idPattern.test(clientId)) return;
-    if ((bannedIds.get(clientId) || 0) > Date.now()) { socket.emit("moderation-warning", "Access temporarily restricted."); socket.disconnect(true); return; }
+    if ((bannedIds.get(clientId) || 0) > Date.now()) { socket.emit("moderation-warning", holdMessage()); socket.disconnect(true); return; }
     if (socket.data.clientId !== clientId) recordVisitor(clientId);
     socket.data.clientId = clientId;
     socket.data.blocked = Array.isArray(blocked)
       ? blocked.filter(x => typeof x === "string" && idPattern.test(x)).slice(0, 300)
       : [];
+    void (async () => {
+      try {
+        if (await ipEvasionHold(socket, clientId)) {
+          socket.emit("moderation-warning", "Access is on a short hold because this network was linked to repeated safety holds. This can affect shared connections and lasts 30 minutes.");
+          socket.disconnect(true);
+        }
+      } catch (error) { logSafe("IP_HOLD_CHECK", error); }
+    })();
     // If a request arrived before identification, retry matchmaking now.
     if (socket.data.ready && !partners.has(socket.id)) findPartner(socket);
   });
 
-  socket.on('galli-ice-path', ({ path } = {}) => {
+  socket.on('galli-ice-path', (payload) => {
+    const { path } = asObject(payload);
     if (!['p2p', 'turn', 'unknown'].includes(path)) return;
     const partner = partners.get(socket.id);
     if (!partner) return;
@@ -795,7 +1008,8 @@ io.on("connection", (socket) => {
     else icePaths.set(socket.id, { id: socket.id, partner, path, at: Date.now() });
   });
 
-  socket.on("report-user", ({ reason, description } = {}, ack) => {
+  socket.on("report-user", (payload, ack) => {
+    const { reason, description } = asObject(payload);
     const reply = typeof ack === "function" ? ack : () => {};
     const recent = recentPartners.get(socket.id);
     if (!recent || Date.now() - recent.at > 120000 || !allowedReasons.has(reason)) {
@@ -819,7 +1033,8 @@ io.on("connection", (socket) => {
       }).catch(error => { console.error("REPORT_DB_ERROR", error); reply({ ok: false, error: "Could not save report. Try again." }); });
   });
 
-  socket.on("block-user", ({ targetId } = {}, ack) => {
+  socket.on("block-user", (payload, ack) => {
+    const { targetId } = asObject(payload);
     const reply = typeof ack === "function" ? ack : () => {};
     const recent = recentPartners.get(socket.id);
     if (!recent || recent.id !== targetId || Date.now() - recent.at > 120000) {
@@ -906,7 +1121,9 @@ io.on("connection", (socket) => {
     reconnectRequests.delete(socket.id);reconnectRequests.delete(other.id);
     socket.emit('galli-previous-status','Reconnected to previous partner.');
   });
-  socket.on("galli-game-invite", ({type="ttt"}={}) => {
+  socket.on("galli-game-invite", (payload) => {
+    const _p = asObject(payload);
+    const type = typeof _p.type === "string" ? _p.type : "ttt";
     if(!["ttt","rps","wyr","ludo","snakes","spin","draw","connect4","hangman"].includes(type))return;
     if(['ludo','snakes'].includes(type)&&!hasPro(socket)){
       socket.emit('galli-pro-required',{feature:type==='ludo'?'Ludo':'Snakes & Ladders'});return;
@@ -919,7 +1136,8 @@ io.on("connection", (socket) => {
     io.to(p.other).emit("galli-game-invite",{type});
     socket.emit("galli-game-pending");
   });
-  socket.on("galli-game-response", ({accept}={}) => {
+  socket.on("galli-game-response", (payload) => {
+    const {accept} = asObject(payload);
     const p=gamePair(socket);if(!p)return;
     const g=games.get(p.key);
     if(!g||g.status!=="pending"||g.invitee!==socket.id)return;
@@ -958,7 +1176,8 @@ io.on("connection", (socket) => {
       io.to(id).emit("galli-game-state",{board:g.board,turn:g.turn,you:g.players[id],winner:null,draw:false});
     }
   });
-  socket.on('galli-free-action',(action={})=>{
+  socket.on('galli-free-action',(payload)=>{
+    const action=asObject(payload);
     const p=gamePair(socket);if(!p)return;
     const g=games.get(p.key);if(!g||g.status!=='playing'||!['spin','draw','connect4','hangman'].includes(g.type)||g.finished)return;
     const me=socket.id===g.inviter?0:1;
@@ -985,7 +1204,8 @@ io.on("connection", (socket) => {
     }
     ogEmitFreeGame(g);
   });
-  socket.on("galli-game-move", ({index}={}) => {
+  socket.on("galli-game-move", (payload) => {
+    const {index} = asObject(payload);
     const p=gamePair(socket);if(!p)return;
     const g=games.get(p.key);
     if(!g||g.type!=="ttt"||g.status!=="playing"||!Number.isInteger(index)||index<0||index>8||g.board[index]||g.winner||g.draw||g.players[socket.id]!==g.turn)return;
@@ -995,7 +1215,8 @@ io.on("connection", (socket) => {
     else g.turn=g.turn==="X"?"O":"X";
     for(const id of [socket.id,p.other])io.to(id).emit("galli-game-state",{board:g.board,turn:g.turn,you:g.players[id],winner:g.winner,draw:g.draw});
   });
-  socket.on('galli-board-roll',({token}={})=>{
+  socket.on('galli-board-roll',(payload)=>{
+    const {token} = asObject(payload);
     const p=gamePair(socket);if(!p)return;
     const g=games.get(p.key);if(!g||!['ludo','snakes'].includes(g.type)||g.status!=='playing'||g.finished)return;
     const player=socket.id===g.inviter?0:1;
@@ -1023,7 +1244,8 @@ io.on("connection", (socket) => {
     if(!g.finished && roll!==6)g.turn=1-player;
     emitBoardGame(p.key,g);
   });
-  socket.on("galli-extra-game-choice", ({choice}={}) => {
+  socket.on("galli-extra-game-choice", (payload) => {
+    const {choice} = asObject(payload);
     const p=gamePair(socket);if(!p)return;
     const g=games.get(p.key);
     if(!g||g.status!=="playing"||!["rps","wyr"].includes(g.type)||Object.hasOwn(g.choices,socket.id))return;
@@ -1036,7 +1258,8 @@ io.on("connection", (socket) => {
     const p=gamePair(socket);if(!p)return;
     games.delete(p.key);io.to(p.other).emit("galli-game-ended");
   });
-  socket.on("galli-text", ({message}={}) => {
+  socket.on("galli-text", (payload) => {
+    const {message} = asObject(payload);
     const p=gamePair(socket);
     if(!p || typeof message!=="string")return;
     const clean=message.trim();
@@ -1047,14 +1270,16 @@ io.on("connection", (socket) => {
     io.to(p.other).emit("galli-text", {message:clean});
     socket.emit("galli-text-sent", {message:clean});
   });
-  socket.on("galli-badge-select", ({team}={}) => {
+  socket.on("galli-badge-select", (payload) => {
+    const {team} = asObject(payload);
     if(typeof team!=="string" || !supporterTeams.has(team))return;
     socket.data.supporterTeam=team;
     socket.data.customBadge=null;
     const p=gamePair(socket);
     if(p)io.to(p.other).emit("galli-badge-peer",{team});
   });
-  socket.on("galli-custom-badge",({data}={})=>{
+  socket.on("galli-custom-badge",(payload)=>{
+    const {data} = asObject(payload);
     // Custom uploads are Pro-only until a verified subscription entitlement system exists.
     if(!hasPro(socket)){socket.emit("galli-pro-required",{feature:"custom-badge"});return;}
     // Only small PNG data URLs; never write uploaded content to disk.
@@ -1065,7 +1290,8 @@ io.on("connection", (socket) => {
     const p=gamePair(socket);
     if(p)io.to(p.other).emit("galli-custom-badge-peer",{data});
   });
-  socket.on("galli-reaction", ({emoji}={}) => {
+  socket.on("galli-reaction", (payload) => {
+    const {emoji} = asObject(payload);
     const p=gamePair(socket);
     if(!p||!positiveReactions.has(emoji)||rateLimited(reactionTimes,socket.id,6,10000))return;
     io.to(p.other).emit("galli-reaction",{emoji});
@@ -1085,42 +1311,13 @@ io.on("connection", (socket) => {
     });
   });
 
-  socket.on("nsfw-local-violation", async (data = {}) => {
-    const clientId = socket.data.clientId;
-    if (!clientId) return;
-    const until = Date.now() + 365 * 24 * 60 * 60 * 1000; // 1 year pending review
-    bannedIds.set(clientId, until);
-    await pool.query(`INSERT INTO moderation_bans (client_id, until_at) VALUES ($1, $2) ON CONFLICT (client_id) DO UPDATE SET until_at = EXCLUDED.until_at`, [clientId, new Date(until)]);
-    await pool.query(`INSERT INTO moderation_reports (reason, reporter, reported, reported_client_id, description, status) VALUES ($1, $2, $3, $4, $5, $6)`,
-      ["NSFW auto-detection (local)", "system", clientId, clientId, JSON.stringify(data), "confirmed"]);
-    socket.emit("moderation-warning", "Access suspended due to community guidelines violation.");
-    socket.disconnect(true);
-    console.log("NSFW_LOCAL_BAN", clientId);
-  });
-
-  socket.on("nsfw-remote-report", async (data = {}) => {
-    const partner = partners.get(socket.id);
-    if (!partner) return;
-    const other = io.sockets.sockets.get(partner);
-    if (!other || !other.data.clientId) return;
-    const reportedId = other.data.clientId;
-    const confidence = typeof data.confidence === "number" ? data.confidence : 0;
-    await pool.query(`INSERT INTO moderation_reports (reason, reporter, reported, reported_client_id, reporter_client_id, description, status) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      ["NSFW auto-detection (remote)", socket.data.clientId || "unknown", reportedId, reportedId, socket.data.clientId, JSON.stringify(data), confidence > 0.6 ? "confirmed" : "pending"]);
-    // Temporary ban for high-confidence remote reports (24 hours)
-    if (confidence > 0.55) {
-      const until = Date.now() + 24 * 60 * 60 * 1000;
-      bannedIds.set(reportedId, until);
-      await pool.query(`INSERT INTO moderation_bans (client_id, until_at) VALUES ($1, $2) ON CONFLICT (client_id) DO UPDATE SET until_at = GREATEST(moderation_bans.until_at, EXCLUDED.until_at)`, [reportedId, new Date(until)]);
-      other.emit("moderation-warning", "Access temporarily suspended due to community guidelines violation.");
-      other.disconnect(true);
-    }
-    console.log("NSFW_REMOTE_REPORT", reportedId, "confidence", confidence);
-  });
+  socket.on("nsfw-local-violation", (payload) => { void handleNsfwLocalViolation(socket, payload); });
+  socket.on("nsfw-remote-report", (payload) => { void handleNsfwRemoteReport(socket, payload); });
 
 
   // Virtual gift sending
-  socket.on("galli-send-gift", async (data = {}) => {
+  socket.on("galli-send-gift", (raw) => { void (async () => {
+    const data = asObject(raw);
     const senderId = socket.data.clientId;
     if (!senderId || typeof data.giftId !== "string") return;
     const partner = partners.get(socket.id);
@@ -1155,14 +1352,14 @@ io.on("connection", (socket) => {
       const payload = { giftId: data.giftId, name: gift.name, emoji: gift.emoji, from: "Stranger" };
       socket.emit("galli-gift-sent", { ...payload, balance: walletRes.rows[0].balance });
       other.emit("galli-gift-received", payload);
-      console.log("GIFT_SENT", senderId, "->", recipientId, data.giftId);
+      console.log("GIFT_SENT", data.giftId);
     } catch (e) {
       console.error("GIFT_ERROR", e.message);
       socket.emit("galli-gift-error", { error: "Failed to send gift" });
     }
-  });
+  })(); });
 
-  socket.on("galli-get-balance", async () => {
+  socket.on("galli-get-balance", () => { void (async () => {
     const clientId = socket.data.clientId;
     if (!clientId) return;
     try {
@@ -1173,10 +1370,11 @@ io.on("connection", (socket) => {
       }
       socket.emit("galli-balance", { balance: res.rows[0]?.balance || 0 });
     } catch (e) { console.error("BALANCE_ERROR", e.message); }
-  });
+  })(); });
 
 
-  socket.on("galli-sticker-state", (data = {}) => {
+  socket.on("galli-sticker-state", (payload) => {
+    const data = asObject(payload);
     const partner = partners.get(socket.id);
     if (!partner) return;
     io.to(partner).emit("galli-sticker-state", data);
@@ -1201,6 +1399,7 @@ io.on("connection", (socket) => {
  // Start server
 const PORT = process.env.PORT || 8000;
 
+if (require.main === module && !unitTest) {
 initializeDatabase().then(() => {
   server.listen(PORT, "0.0.0.0", () => {
     console.log("RandomChat server running with PostgreSQL on port", PORT);
@@ -1209,3 +1408,10 @@ initializeDatabase().then(() => {
   console.error("DATABASE_STARTUP_ERROR", error);
   process.exit(1);
 });
+}
+
+module.exports = {
+  asObject, sanitizeNsfwPayload, evaluateRemoteReports, rateLimited,
+  handleNsfwLocalViolation, handleNsfwRemoteReport, holdMessage,
+  _test: { partners, bannedIds, chatStarts, reports, pairKey, nsfwRemoteHits, nsfwRemoteTimes, nsfwLocalTimes, io, setQuery(fn) { dbQuery = fn; } }
+};
