@@ -3049,7 +3049,8 @@ stickerSelect.addEventListener("change",()=>{
   <div class="galli-gift-box">
     <h3>🎁 Send a Gift <span id="giftBalance" style="float:right;font-size:14px">🪙 —</span></h3>
     <div class="galli-gift-grid" id="giftGrid"></div>
-    <button type="button" onclick="document.getElementById('giftPanel').classList.remove('show')" style="margin-top:12px;width:100%;padding:10px;border:0;border-radius:8px;background:#333;color:#fff">Close</button>
+    <button type="button" id="buyCoinsBtn" style="margin-top:12px;width:100%;padding:10px;border:0;border-radius:8px;background:#ffe247;color:#171717;font-weight:700;cursor:pointer">🪙 Buy Coins</button>
+    <button type="button" onclick="document.getElementById('giftPanel').classList.remove('show')" style="margin-top:8px;width:100%;padding:10px;border:0;border-radius:8px;background:#333;color:#fff">Close</button>
   </div>
 </div>
 <div class="galli-gift-anim" id="giftAnim"></div>
@@ -3098,6 +3099,13 @@ stickerSelect.addEventListener("change",()=>{
   // Gifting is not live yet: choosing a gift shows the "Coming Soon" popup. Nothing is sent to the server.
   function sendGift(id) {
     document.getElementById("giftPanel").classList.remove("show");
+    // Restore gift-specific Coming Soon copy
+    const t = document.getElementById("gsoonTitle");
+    const d = document.getElementById("gsoonDesc");
+    const s = document.querySelector("#giftSoonModal .gsoon-sub");
+    if (t) t.textContent = "🎁 Gifts are on the way!";
+    if (s) s.textContent = "Make your Galli moments more fun.";
+    if (d) d.textContent = "We’re working on something special. Soon, you’ll be able to surprise people you meet with virtual gifts!";
     if (window.openGiftSoonModal) window.openGiftSoonModal(document.querySelector(".galli-gift-btn"));
   }
   function showGiftAnim(gift, from) {
@@ -3246,6 +3254,25 @@ stickerSelect.addEventListener("change",()=>{
   window.openGiftSoonModal=open;
 })();
 </script>
+
+<script>
+// Buy Coins button in Send Gifts panel → Coming Soon modal
+(function(){
+  const btn = document.getElementById("buyCoinsBtn");
+  if (!btn) return;
+  btn.addEventListener("click", function(){
+    document.getElementById("giftPanel").classList.remove("show");
+    const t = document.getElementById("gsoonTitle");
+    const d = document.getElementById("gsoonDesc");
+    const s = document.querySelector("#giftSoonModal .gsoon-sub");
+    if (t) t.textContent = "🪙 Buy Coins — Coming Soon!";
+    if (s) s.textContent = "Coin purchases are on the way.";
+    if (d) d.textContent = "You’ll soon be able to buy coins to send gifts and unlock more fun features on Online Galli.";
+    if (window.openGiftSoonModal) window.openGiftSoonModal(btn);
+  });
+})();
+</script>
+
 <script>
 // Desktop compact controls
 (function(){
