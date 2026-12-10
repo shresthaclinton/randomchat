@@ -38,7 +38,7 @@
       script.src = src;
       script.async = true;
       script.onload = () => { script.dataset.ready = "1"; resolve(); };
-      script.onerror = () => reject(new Error("script failed " + src));
+     script.onerror = () => { script.remove(); reject(new Error("script failed " + src)); };
       document.head.appendChild(script);
     });
   }
