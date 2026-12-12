@@ -6,12 +6,15 @@
   const CHECK_INTERVAL = LOW_END ? 4000 : 2000;
   const PORN_THRESHOLD = 0.60;
   const HENTAI_THRESHOLD = 0.55;
-  const TF_SRC = "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js";
+  // Must match the TensorFlow.js version bundled inside nsfwjs.min.js (3.7.0).
+  // Mixing versions caused frozen model output on the WebGL backend.
+  const TF_SRC = "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.7.0/dist/tf.min.js";
   const NSFW_SRC = "https://cdn.jsdelivr.net/npm/nsfwjs@2.4.2/dist/nsfwjs.min.js";
 
   let model = null;
   let modelPromise = null;
   let loadAttempts = 0;
+  let cpuMode = false;
   let localTimer = null;
   let remoteTimer = null;
   let localBusy = false;
@@ -30,21 +33,44 @@
       const existing = document.querySelector('script[src="' + src + '"]');
       if (existing && existing.dataset.ready === "1") return resolve();
       if (existing) {
+        // A load is already in flight: wait for it.
         existing.addEventListener("load", () => resolve(), { once: true });
-        existing.addEventListener("error", () => reject(new Error("script failed")), { once: true });
+        existing.addEventListener("error", () => reject(new Error("script failed " + src)), { once: true });
         return;
       }
       const script = document.createElement("script");
       script.src = src;
       script.async = true;
       script.onload = () => { script.dataset.ready = "1"; resolve(); };
-     script.onerror = () => { script.remove(); reject(new Error("script failed " + src)); };
+      script.onerror = () => {
+        script.remove(); // so the next attempt creates a fresh tag instead of waiting on a dead one
+        reject(new Error("script failed " + src));
+      };
       document.head.appendChild(script);
     });
   }
 
   function backoffMs() {
     return Math.min(60000, 1000 * Math.pow(2, Math.max(0, loadAttempts - 1)));
+  }
+
+  // Self-check: a black image and random noise must not produce identical output.
+  async function modelResponds(m) {
+    const a = document.createElement("canvas"); a.width = a.height = 224;
+    const ax = a.getContext("2d"); ax.fillStyle = "#000"; ax.fillRect(0, 0, 224, 224);
+    const b = document.createElement("canvas"); b.width = b.height = 224;
+    const bx = b.getContext("2d");
+    const d = bx.createImageData(224, 224);
+    for (let i = 0; i < d.data.length; i += 4) {
+      d.data[i] = Math.random() * 255;
+      d.data[i + 1] = Math.random() * 255;
+      d.data[i + 2] = Math.random() * 255;
+      d.data[i + 3] = 255;
+    }
+    bx.putImageData(d, 0, 0);
+    const pa = await m.classify(a, 5);
+    const pb = await m.classify(b, 5);
+    return pa.some(p => Math.abs(p.probability - prob(pb, p.className)) > 0.01);
   }
 
   function loadModel() {
@@ -59,9 +85,17 @@
         await loadScript(NSFW_SRC);
         if (typeof nsfwjs === "undefined") throw new Error("nsfwjs missing");
         const loaded = await nsfwjs.load("/models/nsfw/");
+        const hasTf = typeof tf !== "undefined" && tf.getBackend;
+        if (!(await modelResponds(loaded))) {
+          if (!hasTf) throw new Error("model output frozen and tf not available");
+          logError("Model output frozen on backend " + tf.getBackend() + ". Falling back to CPU.");
+          await tf.setBackend("cpu");
+          await tf.ready();
+          if (!(await modelResponds(loaded))) throw new Error("model output frozen on CPU too");
+          cpuMode = true;
+        }
+        log("Self-check passed. backend " + (hasTf ? tf.getBackend() : "unknown") + (cpuMode ? " (light mode)" : ""));
         model = loaded;
-        const backend = (typeof tf !== "undefined" && tf.getBackend) ? tf.getBackend() : "unknown";
-        log("Model loaded. backend " + backend);
         loadAttempts = 0;
         return model;
       } catch (error) {
@@ -77,12 +111,17 @@
   function getLV() { return window.localVideo || document.getElementById("localVideo"); }
   function getRV() { return window.remoteVideo || document.getElementById("remoteVideo"); }
 
+  // Separate canvases per side so local and remote checks can never overwrite each other's frames.
   const canvasCount = LOW_END ? 1 : 3;
-  const canvases = Array.from({ length: canvasCount }, () => {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 224;
-    return canvas;
-  });
+  function makeCanvases() {
+    return Array.from({ length: canvasCount }, () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 224;
+      return canvas;
+    });
+  }
+  const localCanvases = makeCanvases();
+  const remoteCanvases = makeCanvases();
 
   function drawFit(video, canvas, sx, sy, sw, sh) {
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -94,17 +133,19 @@
     ctx.drawImage(video, sx, sy, sw, sh, (224 - dw) / 2, (224 - dh) / 2, dw, dh);
   }
 
-  function sampleRegions(video) {
+  function sampleRegions(video, isLocal) {
+    const canvases = isLocal ? localCanvases : remoteCanvases;
     const vw = video.videoWidth;
     const vh = video.videoHeight;
     if (!vw || !vh) return [];
     const size = Math.min(vw, vh);
     drawFit(video, canvases[0], 0, 0, vw, vh);
-    if (!LOW_END) {
+    if (!LOW_END && !cpuMode) {
       drawFit(video, canvases[1], (vw - size) / 2, (vh - size) / 2, size, size);
       drawFit(video, canvases[2], 0, vh * 0.45, vw, vh * 0.55);
+      return canvases;
     }
-    return canvases;
+    return [canvases[0]];
   }
 
   function prob(preds, name) {
@@ -173,7 +214,7 @@
     if (isLocal) localBusy = true; else remoteBusy = true;
     try {
       let maxPorn = 0, maxHentai = 0, maxSexy = 0;
-      for (const canvas of sampleRegions(video)) {
+      for (const canvas of sampleRegions(video, isLocal)) {
         const preds = await model.classify(canvas, 5);
         maxPorn = Math.max(maxPorn, prob(preds, "Porn"));
         maxHentai = Math.max(maxHentai, prob(preds, "Hentai"));
@@ -265,12 +306,13 @@
 
   function startLoops() {
     if (!model || localTimer) return;
-    log(LOW_END ? "Detection started (low-power)" : "Detection started");
-    localTimer = setInterval(() => analyze(getLV(), true), CHECK_INTERVAL);
+    const every = cpuMode ? 4000 : CHECK_INTERVAL;
+    log((LOW_END || cpuMode) ? "Detection started (light mode)" : "Detection started");
+    localTimer = setInterval(() => analyze(getLV(), true), every);
     remoteTimer = setInterval(() => {
       watchRemoteStream();
       analyze(getRV(), false);
-    }, CHECK_INTERVAL);
+    }, every);
   }
 
   function tryStart() {
