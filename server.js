@@ -3,6 +3,7 @@ const https = require("node:https");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const zlib = require("node:zlib");
 const { Server } = require("socket.io");
 const { Pool } = require("pg");
 
@@ -158,6 +159,25 @@ function fetchMeteredIce() {
 }
 
 // Create the website server
+
+// SEO: serve a file with gzip/brotli compression when the client supports it.
+function sendCompressed(req, res, filePath, headers) {
+  fs.readFile(filePath, (err, data) => {
+    if (err) { res.writeHead(404); res.end("Not found"); return; }
+    const accept = String(req.headers["accept-encoding"] || "");
+    const h = Object.assign({ "Vary": "Accept-Encoding" }, headers);
+    if (/\bbr\b/.test(accept)) {
+      h["Content-Encoding"] = "br";
+      res.writeHead(200, h); res.end(zlib.brotliCompressSync(data));
+    } else if (/\bgzip\b/.test(accept)) {
+      h["Content-Encoding"] = "gzip";
+      res.writeHead(200, h); res.end(zlib.gzipSync(data));
+    } else { res.writeHead(200, h); res.end(data); }
+  });
+}
+const seoPages = ["/", "/about", "/how-to-use", "/safety", "/vs-omegle", "/nepali-video-chat", "/alternative"];
+const seoLastmod = process.env.SEO_LASTMOD || new Date().toISOString().slice(0, 10);
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
 
@@ -188,6 +208,25 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // SEO: Open Graph image and favicon
+  if (req.method === "GET" && url.pathname === "/assets/og-image.png") {
+    const p = path.join(__dirname, "assets", "og-image.png");
+    fs.stat(p, (err, stat) => {
+      if (err || !stat.isFile()) { res.writeHead(404); res.end("Not found"); return; }
+      res.writeHead(200, { "Content-Type": "image/png", "Content-Length": stat.size, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" });
+      fs.createReadStream(p).pipe(res);
+    });
+    return;
+  }
+  if (req.method === "GET" && (url.pathname === "/favicon.svg" || url.pathname === "/favicon.ico")) {
+    const p = path.join(__dirname, "favicon.svg");
+    fs.stat(p, (err, stat) => {
+      if (err || !stat.isFile()) { res.writeHead(404); res.end("Not found"); return; }
+      res.writeHead(200, { "Content-Type": "image/svg+xml", "Content-Length": stat.size, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" });
+      fs.createReadStream(p).pipe(res);
+    });
+    return;
+  }
   // Serve only bundled photorealistic face-effect images.
   if (req.method === "GET" && /^\/assets\/face-effects\/[a-z-]+\.png$/.test(url.pathname)) {
     const fileName = url.pathname.slice("/assets/face-effects/".length);
@@ -432,7 +471,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === "GET" && url.pathname === "/sitemap.xml") {
     const base = (process.env.PUBLIC_BASE_URL || "https://onlinegalli.com").replace(/\/$/, "");
-    const urls = ["/", "/about", "/how-to-use", "/safety", "/vs-omegle", "/nepali-video-chat", "/privacy", "/terms", "/guidelines"].map(route => `  <url><loc>${base}${route}</loc></url>`).join("\n");
+    const urls = seoPages.map(route => `  <url><loc>${base}${route === "/" ? "/" : route}</loc><lastmod>${seoLastmod}</lastmod></url>`).join("\n");
     const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
     res.writeHead(200, { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" });
     res.end(body);
@@ -476,10 +515,9 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const policyPages = { "/about": "about.html", "/privacy": "privacy.html", "/terms": "terms.html", "/guidelines": "guidelines.html", "/how-to-use": "how-to-use.html", "/safety": "safety.html", "/vs-omegle": "vs-omegle.html", "/nepali-video-chat": "nepali-video-chat.html" };
+  const policyPages = { "/about": "about.html", "/privacy": "privacy.html", "/terms": "terms.html", "/guidelines": "guidelines.html", "/how-to-use": "how-to-use.html", "/safety": "safety.html", "/vs-omegle": "vs-omegle.html", "/nepali-video-chat": "nepali-video-chat.html", "/alternative": "alternative.html" };
   if (req.method === "GET" && policyPages[url.pathname]) {
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "X-Content-Type-Options": "nosniff" });
-    fs.createReadStream(path.join(__dirname, policyPages[url.pathname])).pipe(res);
+    sendCompressed(req, res, path.join(__dirname, policyPages[url.pathname]), { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff" });
     return;
   }
   if (req.method === "GET" && url.pathname === "/google5e23824073191d84.html") {
@@ -497,18 +535,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  fs.readFile(path.join(__dirname, "index.html"), (err, data) => {
-    if (err) {
-      res.writeHead(500);
-      res.end("Cannot load index.html");
-      return;
-    }
-
-    res.writeHead(200, {
-      "Content-Type": "text/html; charset=utf-8"
-    });
-    res.end(data);
-  });
+  sendCompressed(req, res, path.join(__dirname, "index.html"), { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" });
 });
 
 // Attach Socket.IO to the same HTTP server
