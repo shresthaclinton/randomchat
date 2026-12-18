@@ -175,7 +175,7 @@ function sendCompressed(req, res, filePath, headers) {
     } else { res.writeHead(200, h); res.end(data); }
   });
 }
-const seoPages = ["/", "/about", "/how-to-use", "/safety", "/vs-omegle", "/nepali-video-chat", "/ne", "/alternative"];
+const seoPages = ["/", "/about", "/how-to-use", "/safety", "/vs-omegle", "/nepali-video-chat", "/ne", "/alternative", "/ometv-alternative", "/random-video-chat-on-mobile"];
 const seoLastmod = process.env.SEO_LASTMOD || new Date().toISOString().slice(0, 10);
 
 const server = http.createServer(async (req, res) => {
@@ -515,7 +515,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const policyPages = { "/about": "about.html", "/privacy": "privacy.html", "/terms": "terms.html", "/guidelines": "guidelines.html", "/how-to-use": "how-to-use.html", "/safety": "safety.html", "/vs-omegle": "vs-omegle.html", "/nepali-video-chat": "nepali-video-chat.html", "/alternative": "alternative.html", "/ne": "ne.html" };
+  const policyPages = { "/about": "about.html", "/privacy": "privacy.html", "/terms": "terms.html", "/guidelines": "guidelines.html", "/how-to-use": "how-to-use.html", "/safety": "safety.html", "/vs-omegle": "vs-omegle.html", "/nepali-video-chat": "nepali-video-chat.html", "/alternative": "alternative.html", "/ne": "ne.html", "/ometv-alternative": "ometv-alternative.html", "/random-video-chat-on-mobile": "random-video-chat-on-mobile.html" };
   if (req.method === "GET" && policyPages[url.pathname]) {
     sendCompressed(req, res, path.join(__dirname, policyPages[url.pathname]), { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff" });
     return;
