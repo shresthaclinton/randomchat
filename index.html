@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Online Galli | Free Random Video Chat with Strangers</title>
-<meta name="description" content="Online Galli is a free 18+ random video chat. Talk to strangers one-to-one, play multiplayer games, and use face stickers. No account needed. A new meetup around every corner.">
+<meta name="description" content="Online Galli is a free random video chat for adults. Talk to strangers one-to-one, play multiplayer games, and use face stickers. No account needed. A new meetup around every corner.">
 <meta name="keywords" content="Online Galli, Nepali video chat, free video chat Nepal, random video chat, one-to-one video, Nepali strangers, video chat Nepal">
 <meta name="robots" content="index, follow">
 <meta name="author" content="Online Galli">
@@ -15,20 +15,20 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Online Galli">
 <meta property="og:title" content="Online Galli | Free Random Video Chat with Strangers">
-<meta property="og:description" content="Free 18+ random video chat. Talk to strangers one-to-one, play games, and use face stickers. No account needed.">
+<meta property="og:description" content="Free random video chat for adults. Talk to strangers one-to-one, play games, and use face stickers. No account needed.">
 <meta property="og:url" content="https://onlinegalli.com/">
 <meta property="og:image" content="https://onlinegalli.com/assets/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Online Galli | Free Random Video Chat with Strangers">
-<meta name="twitter:description" content="Free 18+ random video chat. Talk to strangers one-to-one, play games, and use face stickers.">
+<meta name="twitter:description" content="Free random video chat for adults. Talk to strangers one-to-one, play games, and use face stickers.">
 <meta name="twitter:image" content="https://onlinegalli.com/assets/og-image.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Organization", "name": "Pixel Cloud Ventures", "url": "https://onlinegalli.com/", "email": "contact@onlinegalli.com", "brand": {"@type": "Brand", "name": "Online Galli"}, "contactPoint": {"@type": "ContactPoint", "email": "contact@onlinegalli.com", "contactType": "customer support"}}</script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebApplication","name":"Online Galli","url":"https://onlinegalli.com/","description":"Free 18+ one-to-one video chat for Nepali adults. Meet someone new instantly.","applicationCategory":"CommunicationApplication","operatingSystem":"Web","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"audience":{"@type":"PeopleAudience","requiredMinAge":18}}
+{"@context":"https://schema.org","@type":"WebApplication","name":"Online Galli","url":"https://onlinegalli.com/","description":"Free one-to-one video chat for Nepali adults. Meet someone new instantly.","applicationCategory":"CommunicationApplication","operatingSystem":"Web","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"audience":{"@type":"PeopleAudience","requiredMinAge":18}}
 </script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
-{"@type":"Question","name":"What is Online Galli?","acceptedAnswer":{"@type":"Answer","text":"Online Galli is a free 18+ random video chat where you can talk to strangers one-to-one, play multiplayer games, and use face stickers. No account is required."}},
+{"@type":"Question","name":"What is Online Galli?","acceptedAnswer":{"@type":"Answer","text":"Online Galli is a free random video chat for adults where you can talk to strangers one-to-one, play multiplayer games, and use face stickers. No account is required."}},
 {"@type":"Question","name":"How does random matching work?","acceptedAnswer":{"@type":"Answer","text":"Click Enter the Galli. The system pairs you with another adult who is also waiting. When either person leaves, you can be matched with someone new."}},
 {"@type":"Question","name":"Do I need an account?","acceptedAnswer":{"@type":"Answer","text":"No. You can start a video chat without creating an account. Camera and microphone access is requested only after you choose to enter."}},
 {"@type":"Question","name":"Can I play games with the other person?","acceptedAnswer":{"@type":"Answer","text":"Yes. While connected you can invite the other person to multiplayer games such as Tic-Tac-Toe, Connect Four, Rock Paper Scissors, and others. Some games are Pro features."}},
@@ -1163,16 +1163,15 @@ html.gsoon-lock,html.gsoon-lock body{overflow:hidden!important}
    <li>No harassment, threats, hateful behavior or sexual misconduct.</li>
    <li>Use Report or Block if someone makes you uncomfortable or breaks the rules.</li>
   </ul>
-  <label class="gate-check"><input id="adultConsent" type="checkbox" autocomplete="off">
-   <span>I confirm that I am <strong>18 or older</strong>, understand I may meet unknown adults, and agree to the
+  <button id="confirmEntryBtn" type="button">I’m 18 or older — Enter</button>
+  <p class="gate-footnote">By entering you confirm you are 18 or older, understand you may meet unknown adults, and agree to the
    <a href="/terms" target="_blank" rel="noopener">Terms</a>,
    <a href="/privacy" target="_blank" rel="noopener">Privacy Notice</a> and
-   <a href="/guidelines" target="_blank" rel="noopener">Community Guidelines</a>.</span>
-  </label>
-  <button id="confirmEntryBtn" type="button" disabled>✓ I Agree — Enter Online Galli</button>
+   <a href="/guidelines" target="_blank" rel="noopener">Community Guidelines</a>.</p>
   <p class="gate-footnote">Camera and microphone access is requested only after clicking “Enter the Galli”.</p>
  </div>
 </div>
+<script>try{var _t=+localStorage.getItem("ogAdultConfirmed");if(_t&&Date.now()-_t<7776000000)document.getElementById("entryGate").hidden=true}catch(e){}</script>
 
 <header>
   <div class="logo" aria-label="Online Galli">
@@ -1476,15 +1475,15 @@ html.gsoon-lock,html.gsoon-lock body{overflow:hidden!important}
 <script>
 const socket = io(); window.socket = socket;
 const entryGate = document.getElementById("entryGate");
-const adultConsent = document.getElementById("adultConsent");
 const confirmEntryBtn = document.getElementById("confirmEntryBtn");
 let entryConfirmed = false;
-adultConsent.addEventListener("change", () => {
-  confirmEntryBtn.disabled = !adultConsent.checked;
-});
+try {
+  const ts = +localStorage.getItem("ogAdultConfirmed");
+  if (ts && Date.now() - ts < 7776000000) { entryConfirmed = true; entryGate.hidden = true; }
+} catch (_) {}
 confirmEntryBtn.addEventListener("click", () => {
-  if (!adultConsent.checked) return;
   entryConfirmed = true;
+  try { localStorage.setItem("ogAdultConfirmed", String(Date.now())); } catch (_) {}
   entryGate.hidden = true;
   startBtn.focus();
 });
@@ -1635,10 +1634,10 @@ async function loadIceServers() {
 
 async function startChat() {
   if (localStream) return;
-  if (!entryConfirmed || !adultConsent.checked) {
-    status("Please confirm you are 18+ and accept the beta policies before entering.");
+  if (!entryConfirmed) {
+    status("Please confirm you are 18 or older before entering.");
     entryGate.hidden = false;
-    adultConsent.focus();
+    confirmEntryBtn.focus();
     return;
   }
 
