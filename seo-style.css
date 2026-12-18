@@ -42,3 +42,15 @@ a { color: #1a56db; }
 table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; }
 th, td { border: 1px solid #eee; padding: 10px; text-align: left; }
 th { background: #f7f7f7; }
+
+.crumbs { margin-bottom: 16px; font-size: 14px; }
+.crumbs a { color: #171717; font-weight: 700; text-decoration: none; }
+.crumbs a:hover { text-decoration: underline; }
+h3 { font-size: 17px; margin: 18px 0 6px; }
+ul.related { padding-left: 20px; }
+ul.related li { margin: 6px 0; }
+.note { font-size: 14px; background: #fff9df; border-left: 5px solid #171717; padding: 10px 14px; border-radius: 4px; }
+.site-footer { text-align: center; padding: 8px 16px 40px; font-size: 14px; }
+.site-footer p { margin: 4px 0; }
+.site-footer a { color: #171717; }
+img { max-width: 100%; height: auto; }
