@@ -1647,6 +1647,7 @@ async function startChat() {
   status("Requesting camera and microphone...");
 
   try {
+    loadStickerArt();
     localStream = await navigator.mediaDevices.getUserMedia({
       video: true,
       audio: true
@@ -2685,8 +2686,7 @@ function preloadFaceMesh() {
   })();
   return faceMeshPreload;
 }
-// Start as early as possible
-preloadFaceMesh().catch(e => console.warn("[FaceStickers] Early preload failed", e));
+// Started when the camera is ready after "Enter the Galli" (see startChat), not on first page view.
 
 // Warm-up: send one real camera frame so WASM/model fully initializes before user selects a sticker
 async function warmupFaceMesh() {
@@ -2740,15 +2740,22 @@ function stickerResize(){
 // Preloaded early so selection is instant.
 const faceArt={};
 const stickerNames=["thug","chaplin-hat","chaplin-moustache","aviator","wayfarer","shelby","steampunk","moustache","pirate-hat","pirate-eyepatch","cigar"];
-console.log("[FaceStickers] Preloading", stickerNames.length, "sticker images");
-for(const name of stickerNames){
- const image=new Image();
- image.onload=()=>console.log("[FaceStickers] Sticker ready:", name);
- image.src="/assets/face-effects/"+name+".png?v=5730";
- faceArt[name]=image;
+// Loaded when someone enters a chat (not on first page view) to save mobile data.
+let stickerArtStarted=false;
+function loadStickerArt(){
+ if(stickerArtStarted)return;
+ stickerArtStarted=true;
+ console.log("[FaceStickers] Loading", stickerNames.length, "sticker images");
+ for(const name of stickerNames){
+  const image=new Image();
+  image.onload=()=>console.log("[FaceStickers] Sticker ready:", name);
+  image.src="/assets/face-effects/"+name+".png?v=5730";
+  faceArt[name]=image;
+ }
 }
 let smoothFace=null;
 function stickerAsset(ctx,name,x,y,width,height){
+ if(!stickerArtStarted)loadStickerArt();
  const image=faceArt[name];if(image&&image.complete&&image.naturalWidth)ctx.drawImage(image,x,y,width,height);
 }
 function stickerDraw(ctx,face,mode,w,h){

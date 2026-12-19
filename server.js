@@ -233,7 +233,7 @@ const server = http.createServer(async (req, res) => {
     const assetPath = path.join(__dirname, "assets", "face-effects", fileName);
     fs.stat(assetPath, (err, stat) => {
       if (err || !stat.isFile()) { res.writeHead(404); res.end("Face effect not found"); return; }
-      res.writeHead(200, {"Content-Type":"image/png","Content-Length":stat.size,"Cache-Control":"public, max-age=3600","X-Content-Type-Options":"nosniff"});
+      res.writeHead(200, {"Content-Type":"image/png","Content-Length":stat.size,"Cache-Control":"public, max-age=604800","X-Content-Type-Options":"nosniff"});
       fs.createReadStream(assetPath).pipe(res);
     });
     return;
@@ -507,11 +507,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "GET" && url.pathname === "/nsfw-detection.js") {
     const jsPath = path.join(__dirname, "nsfw-detection.js");
-    fs.stat(jsPath, (err, stat) => {
-      if (err || !stat.isFile()) { res.writeHead(404); res.end("Not found"); return; }
-      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=3600" });
-      fs.createReadStream(jsPath).pipe(res);
-    });
+    sendCompressed(req, res, jsPath, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=3600" });
     return;
   }
 
