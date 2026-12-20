@@ -1,6 +1,0 @@
-import {Suspense} from "react";import {contacts} from "@/lib/content";import ContactForm from "@/components/ContactForm";
-export const metadata={title:"Discuss a pilot or book a demo | Tavoryn"};
-export default function Contact(){return <section className="sec"><div className="wrap grid items-start gap-10 md:grid-cols-2"><div><h1 className="h1">Discuss a pilot or book a demo</h1><p className="lead mt-4">Help shape the future of hospitality management with Tavoryn. We are preparing our initial platform release and inviting selected businesses to discuss the pilot programme.</p>
-<h3 className="mb-2 mt-6 font-bold">What happens next</h3><ul className="list-disc pl-5 text-mute"><li>An initial discussion</li><li>A requirements review</li><li>Agreed setup and a trial period</li><li>Feedback sessions</li></ul>
-<p className="lead mt-4">The pilot suits independent restaurants, cafés and takeaways that fit the agreed Phase 1 scope. Pilot terms are confirmed in discussion.</p><div className="mt-6"><h3 className="mb-2 font-bold">Contact us</h3><ul className="space-y-1 text-mute">{contacts.map(([l,e])=><li key={e}>{l}: <a className="underline" href={"mailto:"+e}>{e}</a></li>)}</ul></div></div>
-<Suspense><ContactForm/></Suspense></div></section>}
