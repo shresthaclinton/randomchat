@@ -1,0 +1,11 @@
+import Link from "next/link";import {plans,pricingNote,safetyMatrix} from "@/lib/content";
+export const metadata={title:"Pricing | Tavoryn"};
+export default function Pricing(){return <section className="sec"><div className="wrap"><h1 className="h1">Pricing</h1><p className="lead mt-3 text-lg">Proposed plans for Australian hospitality businesses. Prices are in AUD.</p>
+<div className="mt-8 grid gap-5 md:grid-cols-3">{plans.map(p=><div key={p.name} className={"card flex flex-col "+(p.popular?"border-2 !border-accent shadow-[0_0_60px_rgba(130,50,100,.3)]":"")}>
+<h3 className="text-lg font-bold">Tavoryn {p.name}</h3><div className="my-2 text-4xl font-extrabold">{p.price}<small className="text-base font-medium text-mute"> / month</small></div><p className="text-mute">{p.audience}</p>
+{p.inherits&&<p className="mt-2 font-bold">{p.inherits}</p>}<ul className="my-4 flex-1 list-disc pl-5 text-mute">{p.features.map(f=><li key={f}>{f}</li>)}</ul>
+<Link href={`/contact?plan=${p.name}`} className={p.popular?"btn text-center":"btn-o text-center"}>{p.cta}</Link></div>)}</div>
+<p className="mt-6 rounded-xl bg-amber-300/10 p-4 text-sm text-amber-200">{pricingNote} These plans are the proposed commercial offering and longer-term product tiers. Pilot restaurants receive the Phase 1 scope; see <Link href="/features" className="underline">Features</Link>.</p><h2 className="h2 mt-12">Proposed food safety inclusions</h2><p className="lead mb-4">Proposed and subject to approval against the final subscription design. See <Link href="/food-safety" className="underline">Food Safety &amp; Compliance</Link>.</p>
+<div className="overflow-x-auto"><table className="w-full min-w-[560px] border-collapse text-left text-sm"><thead><tr><th className="py-3 pr-4">Capability</th>{plans.map(p=><th key={p.name} className="py-3 text-center">{p.name}</th>)}</tr></thead><tbody>{safetyMatrix.map(([l,...v])=><tr key={l} className="border-t border-white/10"><td className="py-3 pr-4">{l}</td>{v.map((x,i)=><td key={i} className="py-3 text-center">{x===true?"✓":x===false?"—":x}</td>)}</tr>)}</tbody></table></div>
+<p className="mt-4 text-sm text-mute">Multi-site monitoring depends on approved location allowances and belongs to the longer-term plans, not the Phase 1 pilot. Advanced AI monitoring is planned for a future release.</p>
+</div></section>}
