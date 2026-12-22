@@ -106,6 +106,24 @@ async function initializeDatabase() {
     ('gift-box', 'Chocolate Gift Box', '🍬', 100)
   ON CONFLICT (id) DO NOTHING`);
 
+  // Online Galli Pro: payment submissions (verified by hand) and the access they grant
+  await pool.query(`CREATE TABLE IF NOT EXISTS galli_pro_payments (
+    id SERIAL PRIMARY KEY,
+    client_id TEXT NOT NULL,
+    txn_ref TEXT NOT NULL,
+    txn_key TEXT NOT NULL UNIQUE,
+    amount_npr INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    reviewed_at TIMESTAMPTZ
+  )`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS galli_pro_payments_client_idx ON galli_pro_payments(client_id)`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS galli_pro_entitlements (
+    client_id TEXT PRIMARY KEY,
+    until_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`);
+
   await pool.query(`CREATE INDEX IF NOT EXISTS analytics_chats_started_idx ON analytics_chats(started_at)`);
   const [savedReports, savedBans, savedBlocks] = await Promise.all([
     pool.query(`SELECT id, time, reason, reporter, reported, reported_client_id, reporter_client_id, description, status FROM moderation_reports ORDER BY id DESC LIMIT 500`),
@@ -208,6 +226,16 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Payment QR for Online Galli Pro
+  if (req.method === "GET" && url.pathname === "/assets/pay-qr.jpg") {
+    const p = path.join(__dirname, "assets", "pay-qr.jpg");
+    fs.stat(p, (err, stat) => {
+      if (err || !stat.isFile()) { res.writeHead(404); res.end("Not found"); return; }
+      res.writeHead(200, { "Content-Type": "image/jpeg", "Content-Length": stat.size, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" });
+      fs.createReadStream(p).pipe(res);
+    });
+    return;
+  }
   // SEO: Open Graph image and favicon
   if (req.method === "GET" && url.pathname === "/assets/og-image.png") {
     const p = path.join(__dirname, "assets", "og-image.png");
@@ -453,6 +481,50 @@ const server = http.createServer(async (req, res) => {
       });
       return;
     }
+    if (url.pathname === "/api/admin/pro-payments" && req.method === "GET") {
+      pool.query("SELECT id, client_id, txn_ref, amount_npr, status, created_at, reviewed_at FROM galli_pro_payments ORDER BY (status = 'pending') DESC, id DESC LIMIT 200").then(r => {
+        res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        res.end(JSON.stringify({ ok: true, priceNpr: PRO_PRICE_NPR, days: PRO_DAYS, payments: r.rows.map(p => ({
+          id: String(p.id), clientId: p.client_id, txnRef: p.txn_ref, amount: p.amount_npr, status: p.status,
+          createdAt: new Date(p.created_at).toISOString(), reviewedAt: p.reviewed_at ? new Date(p.reviewed_at).toISOString() : null })) }));
+      }).catch(error => { console.error("PRO_LIST_DB_ERROR", error); res.writeHead(503, { "Content-Type": "application/json" }); res.end(JSON.stringify({ ok: false, error: "Database unavailable" })); });
+      return;
+    }
+    if (url.pathname === "/api/admin/pro-review" && req.method === "POST") {
+      let body = "";
+      req.on("data", chunk => { body += chunk; if (body.length > 2048) req.destroy(); });
+      req.on("end", async () => {
+        let input;
+        try { input = JSON.parse(body); } catch { input = {}; }
+        const send = (code, obj) => { res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" }); res.end(JSON.stringify(obj)); };
+        if (!/^[0-9]{1,12}$/.test(String(input.id || "")) || !["approve", "reject"].includes(input.decision)) { send(400, { ok: false, error: "Invalid payment or decision" }); return; }
+        let db;
+        try {
+          db = await pool.connect();
+          await db.query("BEGIN");
+          const p = await db.query("SELECT client_id, status FROM galli_pro_payments WHERE id = $1 FOR UPDATE", [input.id]);
+          if (!p.rowCount) { await db.query("ROLLBACK"); send(404, { ok: false, error: "Payment not found" }); return; }
+          if (p.rows[0].status !== "pending") { await db.query("ROLLBACK"); send(409, { ok: false, error: "This payment was already reviewed" }); return; }
+          const clientId = p.rows[0].client_id;
+          if (input.decision === "approve") {
+            const days = PRO_DAYS === 0 ? 36500 : PRO_DAYS;
+            await db.query("UPDATE galli_pro_payments SET status = 'approved', reviewed_at = NOW() WHERE id = $1", [input.id]);
+            await db.query(`INSERT INTO galli_pro_entitlements (client_id, until_at, updated_at) VALUES ($1, NOW() + make_interval(days => $2::int), NOW())
+              ON CONFLICT (client_id) DO UPDATE SET until_at = GREATEST(galli_pro_entitlements.until_at, NOW()) + make_interval(days => $2::int), updated_at = NOW()`, [clientId, days]);
+          } else {
+            await db.query("UPDATE galli_pro_payments SET status = 'rejected', reviewed_at = NOW() WHERE id = $1", [input.id]);
+          }
+          await db.query("COMMIT");
+          console.log("ADMIN_PRO_REVIEW", JSON.stringify({ id: input.id, decision: input.decision, clientId }));
+          for (const sock of io.sockets.sockets.values()) { if (sock.data.clientId === clientId) void sendProStatus(sock); }
+          send(200, { ok: true });
+        } catch (error) {
+          try { if (db) await db.query("ROLLBACK"); } catch (_) {}
+          console.error("PRO_REVIEW_DB_ERROR", error); send(503, { ok: false, error: "Database unavailable" });
+        } finally { if (db) db.release(); }
+      });
+      return;
+    }
     if (url.pathname === "/api/admin/holds" && req.method === "GET") {
       const now = Date.now();
       const holds = [...bannedIds].filter(([, until]) => until > now).map(([clientId, until]) => ({ clientId, until: new Date(until).toISOString() }));
@@ -594,7 +666,27 @@ function adminSecret(){const secret=process.env.ADMIN_DASHBOARD_TOKEN||'';return
 function safeSecretMatch(value){const secret=adminSecret();if(!secret||typeof value!=='string')return false;const a=Buffer.from(secret),b=Buffer.from(value);return a.length===b.length&&crypto.timingSafeEqual(a,b);}
 function ownerTicket(){const exp=Date.now()+2*60*60*1000;const payload=String(exp);const signature=crypto.createHmac('sha256',adminSecret()).update('onlinegalli-owner:'+payload).digest('hex');return payload+'.'+signature;}
 function validateOwnerTicket(ticket){if(typeof ticket!=='string'||ticket.length>160)return false;const parts=ticket.split('.');if(parts.length!==2||!/^[0-9]{13}$/.test(parts[0])||!/^[a-f0-9]{64}$/.test(parts[1]))return false;const exp=Number(parts[0]);if(exp<Date.now()||exp>Date.now()+2*60*60*1000)return false;const secret=adminSecret();if(!secret)return false;const expected=crypto.createHmac('sha256',secret).update('onlinegalli-owner:'+parts[0]).digest('hex');return crypto.timingSafeEqual(Buffer.from(expected),Buffer.from(parts[1]));}
-function hasPro(socket){return socket.data.owner===true || socket.data.proVerified===true;}
+// ---- Online Galli Pro (paid by bank QR, verified manually in /admin) ----
+const PRO_PRICE_NPR = Math.max(1, parseInt(process.env.PRO_PRICE_NPR || "50", 10) || 50);
+const PRO_DAYS = (() => { const n = parseInt(process.env.PRO_DAYS || "30", 10); return Number.isFinite(n) && n >= 0 ? n : 30; })(); // 0 = lifetime
+const proSubmitTimes = new Map();
+function hasPro(socket){return socket.data.owner===true || (socket.data.proVerified===true && Date.now() < (socket.data.proUntilMs||0));}
+async function sendProStatus(socket){
+  const clientId = socket.data.clientId;
+  let untilMs = 0, latest = null;
+  if (clientId) {
+    try {
+      const e = await pool.query("SELECT until_at FROM galli_pro_entitlements WHERE client_id = $1 AND until_at > NOW()", [clientId]);
+      untilMs = e.rowCount ? new Date(e.rows[0].until_at).getTime() : 0;
+      const p = await pool.query("SELECT status FROM galli_pro_payments WHERE client_id = $1 ORDER BY id DESC LIMIT 1", [clientId]);
+      latest = p.rowCount ? p.rows[0].status : null;
+    } catch (error) { console.error("PRO_STATUS_DB_ERROR", error); return; }
+  }
+  socket.data.proUntilMs = untilMs;
+  socket.data.proVerified = untilMs > Date.now();
+  socket.emit("galli-pro-status", { active: socket.data.proVerified, until: untilMs ? new Date(untilMs).toISOString() : null,
+    lifetime: PRO_DAYS === 0, priceNpr: PRO_PRICE_NPR, days: PRO_DAYS, latestPayment: latest });
+}
 
 const previousBySocket = new Map();
 const reconnectRequests = new Map();
@@ -996,6 +1088,27 @@ io.on("connection", (socket) => {
   socket.data.proVerified=false; // Paid subscription validation is not yet implemented.
   socket.emit("galli-pro-preview-status",{enabled:false});
   socket.on('galli-owner-auth',(payload)=>{const {ticket}=asObject(payload);socket.data.owner=validateOwnerTicket(ticket);socket.emit('galli-owner-status',{unlocked:socket.data.owner});});
+  socket.on('galli-pro-check',()=>{void sendProStatus(socket);});
+  socket.on('galli-pro-submit-payment',(payload)=>{
+    const clientId=socket.data.clientId;
+    if(!clientId){socket.emit('galli-pro-payment-result',{ok:false,error:'Please wait a moment and try again.'});return;}
+    if(rateLimited(proSubmitTimes,clientId,5,3600000)){socket.emit('galli-pro-payment-result',{ok:false,error:'Too many attempts. Please try again later.'});return;}
+    const {txnRef}=asObject(payload);
+    const ref=typeof txnRef==='string'?txnRef.trim():'';
+    const key=ref.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    if(!/^[A-Za-z0-9 _\-\/.]{6,40}$/.test(ref)||key.length<6){socket.emit('galli-pro-payment-result',{ok:false,error:'Enter the transaction ID shown on your payment receipt (6 to 40 letters or numbers).'});return;}
+    void (async()=>{
+      try{
+        await pool.query("INSERT INTO galli_pro_payments (client_id, txn_ref, txn_key, amount_npr) VALUES ($1,$2,$3,$4)",[clientId,ref,key,PRO_PRICE_NPR]);
+        console.log("PRO_PAYMENT_SUBMITTED",JSON.stringify({clientId,key}));
+        socket.emit('galli-pro-payment-result',{ok:true});
+        void sendProStatus(socket);
+      }catch(e){
+        if(e&&e.code==='23505')socket.emit('galli-pro-payment-result',{ok:false,error:'That transaction ID was already submitted. If this is a mistake, email contact@onlinegalli.com.'});
+        else{console.error('PRO_SUBMIT_DB_ERROR',e);socket.emit('galli-pro-payment-result',{ok:false,error:'Something went wrong. Please try again.'});}
+      }
+    })();
+  });
 
   socket.data.ready = false;
   socket.data.clientId = null;
@@ -1010,6 +1123,7 @@ io.on("connection", (socket) => {
     socket.data.blocked = Array.isArray(blocked)
       ? blocked.filter(x => typeof x === "string" && idPattern.test(x)).slice(0, 300)
       : [];
+    void sendProStatus(socket);
     void (async () => {
       try {
         if (await ipEvasionHold(socket, clientId)) {
