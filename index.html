@@ -776,15 +776,6 @@ footer { line-height:1.8; }
 .galli-pro-dialog{background:#211b2b;color:#fff;border:2px solid #ffdd52;border-radius:18px;padding:22px;max-width:360px;text-align:center;box-shadow:0 20px 60px #0008}
 .galli-pro-dialog p{font-size:14px;line-height:1.5}
 .galli-pro-dialog button{background:#ffdf54;color:#171717;border:0;border-radius:9px;padding:11px 30px;font-weight:900;cursor:pointer}
-.galli-pro-pay{max-height:92vh;overflow:auto;max-width:400px;width:100%}
-.galli-pro-pay .pro-price{font-size:28px;font-weight:900;margin:6px 0}.galli-pro-pay .pro-price small{font-size:14px;font-weight:600;opacity:.8}
-.galli-pro-pay .pro-list{list-style:none;padding:0;margin:8px 0;font-size:14px}.galli-pro-pay .pro-list li{margin:3px 0}.galli-pro-pay .pro-list li:before{content:"✓ ";color:#ffdd52}
-.galli-pro-pay .pro-steps{text-align:left;font-size:13px;line-height:1.5;padding-left:20px;margin:10px 0}
-.galli-pro-pay .pro-qr{display:block;margin:10px auto;background:#fff;border-radius:10px;padding:6px;max-width:100%;height:auto}
-.galli-pro-pay .pro-small{font-size:12px;opacity:.8;margin:6px 0}.galli-pro-pay .pro-small a{color:#ffdd52}
-.galli-pro-pay input{width:100%;box-sizing:border-box;padding:11px;border-radius:9px;border:2px solid #ffdd52;background:#171717;color:#fff;font-size:15px;margin:8px 0;text-align:center}
-.galli-pro-pay #proSubmit{width:100%;margin-bottom:6px}.galli-pro-pay .pro-msg{font-size:13px;min-height:18px;color:#ffe98a}
-.galli-pro-pay #galliProClose{margin-top:8px;background:#3a3248;color:#fff}
 #previousCornerBtn{background:#28202c;color:#ffdf54;border:1px solid #ffdf54;border-radius:9px;padding:10px;font-weight:800}
 
 /* Online Galli Pro layout refinement: tilted overlapping corner tags */
@@ -1348,21 +1339,10 @@ html.gsoon-lock,html.gsoon-lock body{overflow:hidden!important}
  <div id="textChatNotice" class="galli-chat-notice" role="status"></div>
 </section>
 
-<div id="galliProNotice" class="galli-pro-overlay" hidden role="dialog" aria-modal="true" aria-label="Online Galli Pro">
- <div class="galli-pro-dialog galli-pro-pay"><div style="font-size:32px">👑</div><h3><span id="galliProFeature">Online Galli Pro</span> — PRO</h3>
- <div id="proActiveBox" hidden><p id="proActiveText"></p></div>
- <div id="proBuyBox">
-  <p class="pro-price">Rs. <span id="proPrice">50</span> <small id="proPeriod"></small></p>
-  <ul class="pro-list"><li>Previous-partner button</li><li>Ludo and Snakes &amp; Ladders</li><li>Custom badge upload</li></ul>
-  <ol class="pro-steps"><li>Scan this QR code with your bank or wallet app and pay exactly Rs. <span class="proPriceText">50</span>. Check the payee name in your app before you confirm.</li><li>Type the transaction ID from your receipt below and submit it.</li><li>We check the payment and switch Pro on for this browser.</li></ol>
-  <img class="pro-qr" src="/assets/pay-qr.jpg" alt="Bank QR code for paying for Online Galli Pro" width="220" height="220" loading="lazy">
-  <p class="pro-small"><a href="/assets/pay-qr.jpg" download="online-galli-pro-qr.jpg">Save QR image</a> · On a phone, save it and use “scan from gallery” in your banking app, or open this page on another device.</p>
-  <input id="proTxn" maxlength="40" placeholder="Transaction ID from your receipt" autocomplete="off" aria-label="Transaction ID">
-  <button type="button" id="proSubmit">I have paid, submit</button>
-  <p id="proMsg" class="pro-msg" role="status"></p>
-  <p class="pro-small">Pro is tied to this browser. Payments are checked by hand, so it can take a little while. Problems? Email contact@onlinegalli.com</p>
- </div>
- <button type="button" id="galliProClose">Close</button></div></div>
+<div id="galliProNotice" class="galli-pro-overlay" hidden role="dialog" aria-modal="true" aria-label="Pro feature">
+ <div class="galli-pro-dialog"><div style="font-size:32px">👑</div><h3><span id="galliProFeature">Feature</span> — PRO</h3>
+ <p>This feature is reserved for Online Galli Pro. Subscription activation is coming soon. Free video chat and existing games remain available.</p>
+ <button type="button" id="galliProClose">Got it</button></div></div>
 <div class="controls">
     <div class="galli-enter-wrap">
       <button class="start" id="startBtn">▶ Enter the Galli</button>
@@ -1980,7 +1960,6 @@ const extraGameChoices=document.getElementById("extraGameChoices");
 // Pro is not sold or activated in this build: do not simulate paid access.
 window.OG_PRO_TEST_MODE=false;
 let ownerUnlocked=false;
-let proActive=false,proUntil=null,proState={price:50,days:30,latest:null,lifetime:false};
 // Owner access is granted after successful login at /admin on this same origin/browser profile.
 function sendOwnerTicket(){
   const ticket = localStorage.getItem('ogOwnerTicket') || '';
@@ -2001,51 +1980,15 @@ window.addEventListener('focus', sendOwnerTicket);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sendOwnerTicket(); });
 // Race fix: if the socket already connected before this listener was attached, send now.
 if (socket.connected) sendOwnerTicket();
-function proRender(){
- const activeBox=document.getElementById('proActiveBox'),buyBox=document.getElementById('proBuyBox');
- if(!activeBox||!buyBox)return;
- activeBox.hidden=!proActive;buyBox.hidden=proActive;
- document.getElementById('proPrice').textContent=proState.price;
- document.querySelectorAll('.proPriceText').forEach(e=>e.textContent=proState.price);
- document.getElementById('proPeriod').textContent=proState.lifetime?'one-time, lifetime':'for '+proState.days+' days';
- if(proActive){
-  document.getElementById('proActiveText').textContent=(proState.lifetime||!proUntil)?'Pro is active on this browser. Enjoy!':'Pro is active on this browser until '+new Date(proUntil).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'})+'.';
- }else{
-  const msg=document.getElementById('proMsg');
-  if(proState.latest==='pending')msg.textContent='Your payment was submitted and is waiting to be checked. Pro turns on by itself once it is approved.';
-  else if(proState.latest==='rejected')msg.textContent='Your last payment could not be verified. Email contact@onlinegalli.com with your transaction ID and we will help.';
- }
-}
 function showProNotice(feature){
  const notice=document.getElementById("galliProNotice");
  document.getElementById("galliProFeature").textContent=feature;
- proRender();
  notice.hidden=false;
- if(socket.connected)socket.emit('galli-pro-check');
 }
-socket.on('galli-pro-status',s=>{
- s=s||{};
- proActive=!!s.active;proUntil=s.until||null;
- proState={price:s.priceNpr||50,days:s.days==null?30:s.days,latest:s.latestPayment||null,lifetime:!!s.lifetime};
- proRender();
-});
-socket.on('galli-pro-payment-result',r=>{
- const msg=document.getElementById('proMsg'),btn=document.getElementById('proSubmit');
- btn.disabled=false;
- if(r&&r.ok){msg.textContent='Thank you! We will check the payment and turn Pro on for this browser.';document.getElementById('proTxn').value=''}
- else msg.textContent=(r&&r.error)||'Could not submit. Please try again.';
-});
-document.getElementById('proSubmit').addEventListener('click',()=>{
- const ref=document.getElementById('proTxn').value.trim(),msg=document.getElementById('proMsg'),btn=document.getElementById('proSubmit');
- if(ref.length<6){msg.textContent='Enter the transaction ID shown on your payment receipt.';return}
- if(!socket.connected){msg.textContent='Connecting... please try again in a moment.';return}
- btn.disabled=true;msg.textContent='Submitting...';
- socket.emit('galli-pro-submit-payment',{txnRef:ref});
-});
-document.getElementById("galliGetProBtn").addEventListener("click",()=>showProNotice("Online Galli"));
+document.getElementById("galliGetProBtn").addEventListener("click",()=>showProNotice("Online Galli Pro"));
 document.getElementById("galliProClose").addEventListener("click",()=>document.getElementById("galliProNotice").hidden=true);
 document.getElementById("previousCornerBtn").addEventListener("click",()=>{
- if(!(ownerUnlocked||proActive)){showProNotice("Previous");return;}
+ if(!ownerUnlocked){showProNotice("Previous");return;}
  socket.emit('galli-previous-request');
 });
 socket.on('galli-previous-status',message=>status(message));
@@ -2054,7 +1997,7 @@ const gameTitles={ttt:"❎ Tic-Tac-Toe",rps:"✊ Rock Paper Scissors",wyr:"🤔 
 let selectedGameType="ttt",activeExtraGame=null;
 function setGameType(type){
  if(!gameTitles[type])return;
- if(["ludo","snakes"].includes(type)&&!(ownerUnlocked||proActive)){showProNotice(gameTitles[type]);return;}
+ if(["ludo","snakes"].includes(type)&&!ownerUnlocked){showProNotice(gameTitles[type]);return;}
  selectedGameType=type;activeGameTitle.textContent=gameTitles[type];
  gameTypePicker.hidden=true;extraGameChoices.hidden=true;
  gameBoard.hidden=true;inviteGameBtn.hidden=false;
@@ -2634,13 +2577,13 @@ badgeKeepOriginal.addEventListener('change',renderBadgePreview);
 // The server separately verifies entitlement before accepting any badge data.
 const customBadgeLabel=document.querySelector('label[for="customBadgeUpload"]');
 if(customBadgeLabel)customBadgeLabel.addEventListener('click',(event)=>{
- if(!(ownerUnlocked||proActive)){event.preventDefault();event.stopPropagation();showProNotice('Custom Badge');}
+ if(!ownerUnlocked){event.preventDefault();event.stopPropagation();showProNotice('Custom Badge');}
 });
 customBadgeUpload.addEventListener('click',(event)=>{
- if(!(ownerUnlocked||proActive)){event.preventDefault();showProNotice('Custom Badge');}
+ if(!ownerUnlocked){event.preventDefault();showProNotice('Custom Badge');}
 });
 customBadgeUpload.addEventListener("change",async()=>{
- if(!(ownerUnlocked||proActive)){showProNotice("Custom Badge");customBadgeUpload.value="";return;}
+ if(!ownerUnlocked){showProNotice("Custom Badge");customBadgeUpload.value="";return;}
  const file=customBadgeUpload.files&&customBadgeUpload.files[0];
  if(!file)return;
  // Validate by extension AND known MIME when present; do not accept SVG or arbitrary files.
@@ -3457,7 +3400,7 @@ stickerSelect.addEventListener("change",()=>{
     prevBtn.disabled = false;
     prevBtn.onclick = (e) => {
       e.stopPropagation();
-      if (!(ownerUnlocked||proActive)) {
+      if (!ownerUnlocked) {
         showProNotice("Previous");
         return;
       }
