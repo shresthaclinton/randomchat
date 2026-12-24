@@ -1,6 +1,79 @@
 
 <!DOCTYPE html>
 <html lang="en">
+  /* Real frosted glass buttons on black + cosmic stars */
+  button,
+  .v4-tools button,
+  .v4-panel button,
+  .galli-gift-btn,
+  .mobile-support-btn,
+  .galli-upload-label,
+  #faceStickerButton,
+  #previousCornerBtn,
+  #gamesBtn,
+  #confirmEntryBtn,
+  .gsoon-btn {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.28) !important;
+    border-radius: 12px !important;
+    backdrop-filter: blur(14px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+    box-shadow:
+      0 6px 20px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease !important;
+  }
+
+  button:hover:not(:disabled),
+  .v4-tools button:hover:not(:disabled),
+  .v4-panel button:hover:not(:disabled),
+  .galli-gift-btn:hover,
+  .mobile-support-btn:hover,
+  .galli-upload-label:hover,
+  #faceStickerButton:hover,
+  #previousCornerBtn:hover,
+  #gamesBtn:hover:not(:disabled),
+  #confirmEntryBtn:hover:not(:disabled),
+  .gsoon-btn:hover {
+    background: rgba(255, 255, 255, 0.16) !important;
+    border-color: rgba(255, 255, 255, 0.5) !important;
+    transform: translateY(-1px);
+  }
+
+  /* Tinted glass accents so key actions still stand out */
+  .start,
+  #stopBtn:not(.in-galli),
+  #confirmEntryBtn,
+  .gsoon-btn {
+    background: rgba(22, 138, 58, 0.34) !important;
+    border-color: rgba(110, 231, 155, 0.55) !important;
+  }
+
+  .stop,
+  #stopBtn.in-galli {
+    background: rgba(169, 40, 40, 0.36) !important;
+    border-color: rgba(255, 130, 130, 0.55) !important;
+  }
+
+  .galli-get-pro,
+  .galli-gift-btn {
+    background: rgba(255, 191, 40, 0.28) !important;
+    border-color: rgba(255, 224, 122, 0.6) !important;
+    color: #fff6d6 !important;
+  }
+
+  #gamesBtn {
+    background: rgba(245, 130, 32, 0.32) !important;
+    border-color: rgba(255, 185, 120, 0.58) !important;
+    color: #fff3e6 !important;
+  }
+
+  .next {
+    background: rgba(255, 255, 255, 0.14) !important;
+    border-color: rgba(255, 255, 255, 0.38) !important;
+    color: #ffffff !important;
+  }
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
