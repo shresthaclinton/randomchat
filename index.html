@@ -1410,46 +1410,57 @@ footer{color:#b9a9ce}
   <style id="og-purple-pink-buttons">
   /* Purple-pink gradient glass buttons */
   button,
-  .v4-tools button,
-  .v4-panel button,
-  .galli-gift-btn,
-  .mobile-support-btn,
-  .galli-upload-label,
-  #faceStickerButton,
-  #previousCornerBtn,
-  #gamesBtn,
-  #confirmEntryBtn,
-  .gsoon-btn {
-    background: linear-gradient(135deg, #7c3aed 0%, #c026d3 52%, #ec4899 100%) !important;
-    color: #ffffff !important;
-    border: 1px solid rgba(255, 255, 255, 0.34) !important;
-    border-radius: 12px !important;
-    backdrop-filter: blur(12px) saturate(140%) !important;
-    -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
-    box-shadow:
-      0 6px 20px rgba(168, 85, 247, 0.28),
-      inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
-    transition: filter 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease !important;
-  }
+  /* Transparent / glass buttons (no purple-pink) */
+button,
+.v4-tools button,
+.v4-panel button,
+.galli-gift-btn,
+.mobile-support-btn,
+.galli-upload-label,
+#faceStickerButton,
+#previousCornerBtn,
+#gamesBtn,
+#confirmEntryBtn,
+.gsoon-btn {
+  background: transparent !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  backdrop-filter: blur(12px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease !important;
+}
 
-  button:hover:not(:disabled),
-  .v4-tools button:hover:not(:disabled),
-  .v4-panel button:hover:not(:disabled),
-  .galli-gift-btn:hover,
-  .mobile-support-btn:hover,
-  .galli-upload-label:hover,
-  #faceStickerButton:hover,
-  #previousCornerBtn:hover,
-  #gamesBtn:hover:not(:disabled),
-  #confirmEntryBtn:hover:not(:disabled),
-  .gsoon-btn:hover {
-    background: linear-gradient(135deg, #8b5cf6 0%, #d946ef 52%, #f472b6 100%) !important;
-    border-color: rgba(255, 255, 255, 0.55) !important;
-    box-shadow:
-      0 8px 24px rgba(236, 72, 153, 0.38),
-      inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
-    transform: translateY(-1px);
-  }
+button:hover:not(:disabled),
+.v4-tools button:hover:not(:disabled),
+.v4-panel button:hover:not(:disabled),
+.galli-gift-btn:hover,
+.mobile-support-btn:hover,
+.galli-upload-label:hover,
+#faceStickerButton:hover,
+#previousCornerBtn:hover,
+#gamesBtn:hover:not(:disabled),
+#confirmEntryBtn:hover:not(:disabled),
+.gsoon-btn:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(255, 255, 255, 0.5) !important;
+  box-shadow: none !important;
+  transform: translateY(-1px);
+}
+
+/* Stop / destructive — still transparent, slightly stronger border */
+.stop,
+#stopBtn.in-galli {
+  background: transparent !important;
+  border-color: rgba(255, 180, 180, 0.55) !important;
+}
+
+/* Next button */
+.next {
+  background: transparent !important;
+  border-color: rgba(255, 255, 255, 0.45) !important;
+}
 
   /* Subtle tint shifts for destructive/stop and secondary states */
   .stop,
