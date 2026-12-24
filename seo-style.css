@@ -54,3 +54,52 @@ ul.related li { margin: 6px 0; }
 .site-footer p { margin: 4px 0; }
 .site-footer a { color: #171717; }
 img { max-width: 100%; height: auto; }
+
+:root {
+  --bg-obsidian: #050508;
+  --glass-bg: rgba(14, 16, 24, 0.62);
+  --glass-border: rgba(255, 255, 255, 0.12);
+}
+
+html,
+body {
+  background-color: var(--bg-obsidian);
+  color: #f5f7ff;
+  min-height: 100%;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* Subtle static sparkle texture behind glass cards */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1px 1px at 12% 18%, rgba(255, 255, 255, 0.75) 50%, transparent 55%),
+    radial-gradient(1.5px 1.5px at 34% 72%, rgba(210, 225, 255, 0.6) 50%, transparent 55%),
+    radial-gradient(1px 1px at 68% 29%, rgba(255, 255, 255, 0.8) 50%, transparent 55%),
+    radial-gradient(1.2px 1.2px at 86% 81%, rgba(190, 205, 255, 0.55) 50%, transparent 55%);
+  background-size: 260px 260px;
+  opacity: 0.55;
+}
+
+/* Animated glitter canvas sits just above static speckles, still behind UI */
+#glitter-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* Keep glass panels readable against black + glitters */
+.glass,
+.card,
+.panel {
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+}
