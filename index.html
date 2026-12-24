@@ -1265,32 +1265,52 @@ footer{color:#b9a9ce}
     color: #f6f7fb !important;
   }
 
-  /* Static cosmic star glitter field (no drift or twinkle animation) */
+/* Full-coverage static cosmic glitter field */
   body::before {
     content: "" !important;
     position: fixed !important;
     inset: 0 !important;
     z-index: -1 !important;
     pointer-events: none !important;
-    opacity: 0.92 !important;
+    opacity: 0.96 !important;
     animation: none !important;
     transform: none !important;
+    background-repeat: repeat, repeat, repeat, repeat !important;
+    background-position: 0 0, 55px 40px, 110px 85px, 25px 95px !important;
     background-image:
-      radial-gradient(2px 2px at 6% 12%, #ffffff 40%, transparent 72%),
-      radial-gradient(1.2px 1.2px at 14% 38%, rgba(215, 232, 255, 0.9) 40%, transparent 72%),
-      radial-gradient(2.6px 2.6px at 23% 19%, rgba(255, 246, 210, 0.95) 40%, transparent 75%),
-      radial-gradient(1px 1px at 29% 67%, #ffffff 40%, transparent 72%),
-      radial-gradient(2.2px 2.2px at 38% 44%, rgba(196, 218, 255, 0.92) 40%, transparent 75%),
-      radial-gradient(1.4px 1.4px at 47% 14%, #ffffff 40%, transparent 72%),
-      radial-gradient(2.8px 2.8px at 56% 79%, rgba(255, 242, 198, 0.95) 40%, transparent 75%),
-      radial-gradient(1.1px 1.1px at 64% 31%, #ffffff 40%, transparent 72%),
-      radial-gradient(2.4px 2.4px at 74% 62%, rgba(214, 230, 255, 0.92) 40%, transparent 75%),
-      radial-gradient(1.6px 1.6px at 82% 18%, #ffffff 40%, transparent 72%),
-      radial-gradient(2.5px 2.5px at 91% 49%, rgba(255, 246, 214, 0.9) 40%, transparent 75%),
-      radial-gradient(1.2px 1.2px at 96% 86%, #ffffff 40%, transparent 72%) !important;
-    background-size: 420px 360px !important;
+      /* Layer 1: bright hero stars + soft halos */
+      radial-gradient(2.4px 2.4px at 14% 22%, #ffffff 35%, rgba(255, 255, 255, 0.35) 65%, transparent 80%),
+      radial-gradient(2.2px 2.2px at 62% 74%, #fff3c4 35%, rgba(255, 232, 163, 0.3) 65%, transparent 80%),
+      radial-gradient(2px 2px at 84% 31%, #dbeafe 35%, rgba(191, 219, 254, 0.28) 65%, transparent 80%),
+      /* Layer 2: medium glitter specks */
+      radial-gradient(1.5px 1.5px at 9% 64%, #ffffff 45%, transparent 78%),
+      radial-gradient(1.6px 1.6px at 37% 18%, #f5d0fe 45%, transparent 78%),
+      radial-gradient(1.4px 1.4px at 53% 49%, #ffffff 45%, transparent 78%),
+      radial-gradient(1.6px 1.6px at 78% 86%, #fef08a 45%, transparent 78%),
+      radial-gradient(1.5px 1.5px at 92% 12%, #e0e7ff 45%, transparent 78%),
+      /* Layer 3: fine cosmic dust */
+      radial-gradient(1px 1px at 22% 42%, rgba(255, 255, 255, 0.85) 50%, transparent 80%),
+      radial-gradient(1px 1px at 45% 78%, rgba(240, 249, 255, 0.8) 50%, transparent 80%),
+      radial-gradient(1px 1px at 68% 16%, rgba(253, 244, 215, 0.85) 50%, transparent 80%),
+      radial-gradient(1px 1px at 31% 91%, rgba(255, 255, 255, 0.75) 50%, transparent 80%),
+      /* Layer 4: micro-sparkle lattice */
+      radial-gradient(0.9px 0.9px at 50% 50%, rgba(255, 255, 255, 0.72) 55%, transparent 85%) !important;
+    background-size:
+      150px 150px,
+      150px 150px,
+      150px 150px,
+      110px 110px,
+      110px 110px,
+      110px 110px,
+      110px 110px,
+      110px 110px,
+      75px 75px,
+      75px 75px,
+      75px 75px,
+      75px 75px,
+      42px 42px !important;
   }
-
+    
   #og-glitter-canvas {
     display: none !important;
   }
