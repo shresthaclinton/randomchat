@@ -598,16 +598,50 @@ footer { line-height:1.8; }
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
   html:not(.og-native-cursor), html:not(.og-native-cursor) body, html:not(.og-native-cursor) body *, html:not(.og-native-cursor) select, html:not(.og-native-cursor) option { cursor:none !important; }
   html.og-native-cursor .galli-shoe-cursor, html.og-native-cursor .galli-shoeprint { display:none !important; }
-  .galli-shoe-cursor {position:fixed;left:0;top:0;width:58px;height:30px;z-index:2147483646;pointer-events:none;transform:translate(-50%,-50%) rotate(0deg);filter:drop-shadow(0 2px 2px #0006);will-change:transform;}
-  .galli-shoe-cursor img {width:100%;height:100%;display:block;object-fit:contain;user-select:none}
-  .galli-shoe-cursor.stomp {animation:galli-cursor-stomp .23s ease-out}
-  @keyframes galli-cursor-stomp {50%{scale:.78}100%{scale:1}}
+
+  .galli-shoe-cursor {
+    position:fixed;
+    left:0;
+    top:0;
+    width:36px;
+    height:58px;
+    z-index:2147483646;
+    pointer-events:none;
+    transform-origin:center center;
+    filter:drop-shadow(0 2px 2px #0006);
+    will-change:transform;
+  }
+
+  .galli-shoe-cursor img {
+    width:100%;
+    height:100%;
+    display:block;
+    object-fit:contain;
+    user-select:none;
+    transform-origin:center center;
+  }
+
+  /* Keep wrapper position locked; animate only the inner shoe */
+  .galli-shoe-cursor.stomp {
+    animation:none !important;
+    scale:none !important;
+  }
+
+  .galli-shoe-cursor.stomp img {
+    animation:galli-cursor-stomp .2s ease-out;
+  }
+
+  @keyframes galli-cursor-stomp {
+    0%   { transform:scale(1); }
+    50%  { transform:scale(.8); }
+    100% { transform:scale(1); }
+  }
+
   .galli-shoeprint {position:fixed;width:32px;height:59px;pointer-events:none;z-index:2147483640;opacity:.82;transform-origin:center;animation:galli-step-fade 1.15s ease-out forwards;will-change:opacity,transform}
   .galli-shoeprint svg {display:block;width:100%;height:100%}
   @keyframes galli-step-fade {0%{opacity:.83}25%{opacity:.75}100%{opacity:0}}
 }
 @media (prefers-reduced-motion:reduce){.galli-shoeprint,.galli-shoe-cursor{display:none!important}}
-
 /* v5.6: realistic 3D digital LED advertisement board; retains existing safety panel. */
 .container>aside .galli-billboard-slot{
   display:block!important;min-height:0!important;padding:12px 7px 18px!important;
