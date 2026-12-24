@@ -1259,49 +1259,116 @@ footer{color:#b9a9ce}
 
   body {
     background:
-      radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.06), transparent 55%),
+      radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.05), transparent 55%),
       var(--og-black) !important;
     background-attachment: fixed !important;
     color: #f6f7fb !important;
   }
 
-  /* Replace the purple drift layer with crisp black-sky glitter */
+  /* Static cosmic star glitter field (no drift or twinkle animation) */
   body::before {
-    opacity: 0.9 !important;
+    content: "" !important;
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: -1 !important;
+    pointer-events: none !important;
+    opacity: 0.92 !important;
+    animation: none !important;
+    transform: none !important;
     background-image:
-      radial-gradient(1.8px 1.8px at 8% 16%, #ffffff 45%, transparent 72%),
-      radial-gradient(1.2px 1.2px at 19% 68%, rgba(226, 236, 255, 0.92) 45%, transparent 72%),
-      radial-gradient(2.2px 2.2px at 31% 29%, rgba(255, 244, 204, 0.95) 45%, transparent 75%),
-      radial-gradient(1px 1px at 43% 84%, #ffffff 45%, transparent 72%),
-      radial-gradient(2px 2px at 57% 14%, rgba(214, 228, 255, 0.95) 45%, transparent 75%),
-      radial-gradient(1.4px 1.4px at 71% 57%, #ffffff 45%, transparent 72%),
-      radial-gradient(2.2px 2.2px at 84% 26%, rgba(255, 246, 214, 0.92) 45%, transparent 75%),
-      radial-gradient(1.3px 1.3px at 93% 79%, #ffffff 45%, transparent 72%) !important;
-    background-size: 320px 280px !important;
-    animation: ogGlitterDrift 22s linear infinite !important;
-  }
-
-  @keyframes ogGlitterDrift {
-    0% { transform: translate3d(0, 0, 0); }
-    100% { transform: translate3d(-24px, -48px, 0); }
+      radial-gradient(2px 2px at 6% 12%, #ffffff 40%, transparent 72%),
+      radial-gradient(1.2px 1.2px at 14% 38%, rgba(215, 232, 255, 0.9) 40%, transparent 72%),
+      radial-gradient(2.6px 2.6px at 23% 19%, rgba(255, 246, 210, 0.95) 40%, transparent 75%),
+      radial-gradient(1px 1px at 29% 67%, #ffffff 40%, transparent 72%),
+      radial-gradient(2.2px 2.2px at 38% 44%, rgba(196, 218, 255, 0.92) 40%, transparent 75%),
+      radial-gradient(1.4px 1.4px at 47% 14%, #ffffff 40%, transparent 72%),
+      radial-gradient(2.8px 2.8px at 56% 79%, rgba(255, 242, 198, 0.95) 40%, transparent 75%),
+      radial-gradient(1.1px 1.1px at 64% 31%, #ffffff 40%, transparent 72%),
+      radial-gradient(2.4px 2.4px at 74% 62%, rgba(214, 230, 255, 0.92) 40%, transparent 75%),
+      radial-gradient(1.6px 1.6px at 82% 18%, #ffffff 40%, transparent 72%),
+      radial-gradient(2.5px 2.5px at 91% 49%, rgba(255, 246, 214, 0.9) 40%, transparent 75%),
+      radial-gradient(1.2px 1.2px at 96% 86%, #ffffff 40%, transparent 72%) !important;
+    background-size: 420px 360px !important;
   }
 
   #og-glitter-canvas {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: -1;
-    pointer-events: none;
+    display: none !important;
+  }
+
+  /* Solid, non-glass buttons across the page and panels */
+  button,
+  .v4-tools button,
+  .v4-panel button,
+  .galli-gift-btn,
+  .mobile-support-btn,
+  .galli-upload-label,
+  #faceStickerButton,
+  #previousCornerBtn,
+  #gamesBtn,
+  #confirmEntryBtn,
+  .gsoon-btn {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45) !important;
+  }
+
+  button,
+  .v4-tools button,
+  .v4-panel button {
+    background: #1c1c24 !important;
+    color: #ffffff !important;
+    border: 1px solid #3a3a48 !important;
+  }
+
+  button:hover:not(:disabled),
+  .v4-tools button:hover:not(:disabled),
+  .v4-panel button:hover:not(:disabled) {
+    background: #2a2a36 !important;
+    border-color: #6c6c80 !important;
+  }
+
+  .start,
+  #stopBtn:not(.in-galli),
+  #confirmEntryBtn,
+  .gsoon-btn {
+    background: #168a3a !important;
+    color: #ffffff !important;
+    border: 1px solid #0b6428 !important;
+  }
+
+  .next {
+    background: #f4f4f6 !important;
+    color: #171717 !important;
+    border: 1px solid #171717 !important;
+  }
+
+  .stop,
+  #stopBtn.in-galli {
+    background: #a92828 !important;
+    color: #ffffff !important;
+    border: 1px solid #7d1a1a !important;
+  }
+
+  .galli-get-pro,
+  .galli-gift-btn {
+    background: #ffbf28 !important;
+    color: #171717 !important;
+    border: 1px solid #b58300 !important;
+  }
+
+  #gamesBtn {
+    background: #f58220 !important;
+    color: #151515 !important;
+    border: 1px solid #b55305 !important;
   }
 
   header {
-    background: rgba(6, 6, 10, 0.78) !important;
+    background: rgba(6, 6, 10, 0.85) !important;
     border-bottom: 1px solid var(--og-glass-border) !important;
   }
 
   .video-box {
-    background: rgba(5, 5, 8, 0.86) !important;
+    background: #050508 !important;
     border-color: var(--og-glass-border) !important;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
   }
@@ -1316,12 +1383,7 @@ footer{color:#b9a9ce}
   }
 
   .entry-panel {
-    background: linear-gradient(160deg, rgba(18, 18, 26, 0.98), rgba(6, 6, 10, 0.99)) !important;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    body::before { animation: none !important; }
-    #og-glitter-canvas { display: none !important; }
+    background: #101016 !important;
   }
 </style>
 </head>
