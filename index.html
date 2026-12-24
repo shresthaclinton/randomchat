@@ -1246,6 +1246,84 @@ footer{color:#b9a9ce}
   }
 }
 </style>
+  <style id="og-black-glitter-theme">
+  :root {
+    --og-black: #030306;
+    --og-glass-bg: rgba(14, 14, 20, 0.72);
+    --og-glass-border: rgba(255, 255, 255, 0.2);
+  }
+
+  html {
+    background: var(--og-black) !important;
+  }
+
+  body {
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.06), transparent 55%),
+      var(--og-black) !important;
+    background-attachment: fixed !important;
+    color: #f6f7fb !important;
+  }
+
+  /* Replace the purple drift layer with crisp black-sky glitter */
+  body::before {
+    opacity: 0.9 !important;
+    background-image:
+      radial-gradient(1.8px 1.8px at 8% 16%, #ffffff 45%, transparent 72%),
+      radial-gradient(1.2px 1.2px at 19% 68%, rgba(226, 236, 255, 0.92) 45%, transparent 72%),
+      radial-gradient(2.2px 2.2px at 31% 29%, rgba(255, 244, 204, 0.95) 45%, transparent 75%),
+      radial-gradient(1px 1px at 43% 84%, #ffffff 45%, transparent 72%),
+      radial-gradient(2px 2px at 57% 14%, rgba(214, 228, 255, 0.95) 45%, transparent 75%),
+      radial-gradient(1.4px 1.4px at 71% 57%, #ffffff 45%, transparent 72%),
+      radial-gradient(2.2px 2.2px at 84% 26%, rgba(255, 246, 214, 0.92) 45%, transparent 75%),
+      radial-gradient(1.3px 1.3px at 93% 79%, #ffffff 45%, transparent 72%) !important;
+    background-size: 320px 280px !important;
+    animation: ogGlitterDrift 22s linear infinite !important;
+  }
+
+  @keyframes ogGlitterDrift {
+    0% { transform: translate3d(0, 0, 0); }
+    100% { transform: translate3d(-24px, -48px, 0); }
+  }
+
+  #og-glitter-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  header {
+    background: rgba(6, 6, 10, 0.78) !important;
+    border-bottom: 1px solid var(--og-glass-border) !important;
+  }
+
+  .video-box {
+    background: rgba(5, 5, 8, 0.86) !important;
+    border-color: var(--og-glass-border) !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+  }
+
+  .ad,
+  .v4-panel,
+  .safety,
+  .beta-consent,
+  .galli-social {
+    background: var(--og-glass-bg) !important;
+    border-color: var(--og-glass-border) !important;
+  }
+
+  .entry-panel {
+    background: linear-gradient(160deg, rgba(18, 18, 26, 0.98), rgba(6, 6, 10, 0.99)) !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body::before { animation: none !important; }
+    #og-glitter-canvas { display: none !important; }
+  }
+</style>
 </head>
 
 <body>
