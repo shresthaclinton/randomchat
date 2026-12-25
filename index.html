@@ -3380,8 +3380,8 @@ stickerSelect.addEventListener("change",()=>{
   if(shoe)shoe.style.display='none';
   while(nodes.length)nodes.pop().remove();
  }
- try{if(sessionStorage.getItem('ogNativeCursor')==='1'){native=true;document.documentElement.classList.add('og-native-cursor')}}catch(_){}
- function cursor(){
+ 
+  function cursor(){
   if(shoe)return shoe;
   shoe=document.createElement('div');shoe.className='galli-shoe-cursor';shoe.innerHTML=shoeSVG;shoe.style.display='none';
   document.body.append(shoe);return shoe;
@@ -3389,11 +3389,7 @@ stickerSelect.addEventListener("change",()=>{
  function place(){shoe.style.transform='translate3d('+px+'px,'+py+'px,0) translate(-50%,-50%)'}
  // A "stall" is a moment the page froze while the mouse was moving. Six stalls within 3 seconds means the custom cursor
  // cannot keep up on this computer, so the normal cursor is restored.
- function stall(){
-  const n=performance.now();stalls.push(n);
-  while(stalls.length&&n-stalls[0]>3000)stalls.shift();
-  if(stalls.length>=6)goNative();
- }
+  function stall(){}
  function frame(t){
   raf=0;
   if(native||!shoe)return;
