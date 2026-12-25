@@ -1287,8 +1287,25 @@ footer{color:#b9a9ce}
     --og-glass-border: rgba(255, 255, 255, 0.2);
   }
 
-  html {
+  html, body {
+    max-width: 100% !important;
+    width: 100% !important;
+    overflow-x: clip !important;
     background: var(--og-black) !important;
+    color: #f6f7fb !important;
+  }
+
+  /* Prevent grid/flex children from forcing mobile horizontal overflow */
+  .container,
+  .container > section,
+  .container > aside,
+  #galliIntroBanner,
+  .galli-social,
+  .galli-chat-form,
+  .galli-inline-reactions,
+  .controls {
+    min-width: 0 !important;
+    max-width: 100% !important;
   }
 
   body {
@@ -1296,10 +1313,9 @@ footer{color:#b9a9ce}
       radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.05), transparent 55%),
       var(--og-black) !important;
     background-attachment: fixed !important;
-    color: #f6f7fb !important;
   }
 
-/* Full-coverage static cosmic glitter field */
+  /* Full-coverage static cosmic glitter field */
   body::before {
     content: "" !important;
     position: fixed !important;
@@ -1312,108 +1328,29 @@ footer{color:#b9a9ce}
     background-repeat: repeat, repeat, repeat, repeat !important;
     background-position: 0 0, 55px 40px, 110px 85px, 25px 95px !important;
     background-image:
-      /* Layer 1: bright hero stars + soft halos */
       radial-gradient(2.4px 2.4px at 14% 22%, #ffffff 35%, rgba(255, 255, 255, 0.35) 65%, transparent 80%),
       radial-gradient(2.2px 2.2px at 62% 74%, #fff3c4 35%, rgba(255, 232, 163, 0.3) 65%, transparent 80%),
       radial-gradient(2px 2px at 84% 31%, #dbeafe 35%, rgba(191, 219, 254, 0.28) 65%, transparent 80%),
-      /* Layer 2: medium glitter specks */
       radial-gradient(1.5px 1.5px at 9% 64%, #ffffff 45%, transparent 78%),
       radial-gradient(1.6px 1.6px at 37% 18%, #f5d0fe 45%, transparent 78%),
       radial-gradient(1.4px 1.4px at 53% 49%, #ffffff 45%, transparent 78%),
       radial-gradient(1.6px 1.6px at 78% 86%, #fef08a 45%, transparent 78%),
       radial-gradient(1.5px 1.5px at 92% 12%, #e0e7ff 45%, transparent 78%),
-      /* Layer 3: fine cosmic dust */
       radial-gradient(1px 1px at 22% 42%, rgba(255, 255, 255, 0.85) 50%, transparent 80%),
       radial-gradient(1px 1px at 45% 78%, rgba(240, 249, 255, 0.8) 50%, transparent 80%),
       radial-gradient(1px 1px at 68% 16%, rgba(253, 244, 215, 0.85) 50%, transparent 80%),
       radial-gradient(1px 1px at 31% 91%, rgba(255, 255, 255, 0.75) 50%, transparent 80%),
-      /* Layer 4: micro-sparkle lattice */
       radial-gradient(0.9px 0.9px at 50% 50%, rgba(255, 255, 255, 0.72) 55%, transparent 85%) !important;
     background-size:
-      150px 150px,
-      150px 150px,
-      150px 150px,
-      110px 110px,
-      110px 110px,
-      110px 110px,
-      110px 110px,
-      110px 110px,
-      75px 75px,
-      75px 75px,
-      75px 75px,
-      75px 75px,
+      150px 150px, 150px 150px, 150px 150px,
+      110px 110px, 110px 110px, 110px 110px, 110px 110px, 110px 110px,
+      75px 75px, 75px 75px, 75px 75px, 75px 75px,
       42px 42px !important;
   }
-    
+
+  #glitter-canvas,
   #og-glitter-canvas {
     display: none !important;
-  }
-
-  /* Solid, non-glass buttons across the page and panels */
-  button,
-  .v4-tools button,
-  .v4-panel button,
-  .galli-gift-btn,
-  .mobile-support-btn,
-  .galli-upload-label,
-  #faceStickerButton,
-  #previousCornerBtn,
-  #gamesBtn,
-  #confirmEntryBtn,
-  .gsoon-btn {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45) !important;
-  }
-
-  button,
-  .v4-tools button,
-  .v4-panel button {
-    background: #1c1c24 !important;
-    color: #ffffff !important;
-    border: 1px solid #3a3a48 !important;
-  }
-
-  button:hover:not(:disabled),
-  .v4-tools button:hover:not(:disabled),
-  .v4-panel button:hover:not(:disabled) {
-    background: #2a2a36 !important;
-    border-color: #6c6c80 !important;
-  }
-
-  .start,
-  #stopBtn:not(.in-galli),
-  #confirmEntryBtn,
-  .gsoon-btn {
-    background: #168a3a !important;
-    color: #ffffff !important;
-    border: 1px solid #0b6428 !important;
-  }
-
-  .next {
-    background: #f4f4f6 !important;
-    color: #171717 !important;
-    border: 1px solid #171717 !important;
-  }
-
-  .stop,
-  #stopBtn.in-galli {
-    background: #a92828 !important;
-    color: #ffffff !important;
-    border: 1px solid #7d1a1a !important;
-  }
-
-  .galli-get-pro,
-  .galli-gift-btn {
-    background: #ffbf28 !important;
-    color: #171717 !important;
-    border: 1px solid #b58300 !important;
-  }
-
-  #gamesBtn {
-    background: #f58220 !important;
-    color: #151515 !important;
-    border: 1px solid #b55305 !important;
   }
 
   header {
@@ -1439,10 +1376,62 @@ footer{color:#b9a9ce}
   .entry-panel {
     background: #101016 !important;
   }
-</style>
+
+  @media (max-width: 900px) {
+    .container {
+      grid-template-columns: minmax(0, 1fr) !important;
+      margin: 14px auto !important;
+    }
+    .videos {
+      grid-template-columns: minmax(0, 1fr) !important;
+    }
+  }
+  </style>
 
   <style id="og-purple-pink-buttons">
   /* Purple-pink gradient glass buttons */
+  button,
+  .v4-tools button,
+  .v4-panel button,
+  .galli-gift-btn,
+  .mobile-support-btn,
+  .galli-upload-label,
+  #faceStickerButton,
+  #previousCornerBtn,
+  #gamesBtn,
+  #confirmEntryBtn,
+  .gsoon-btn {
+    background: linear-gradient(135deg, #7c3aed 0%, #c026d3 52%, #ec4899 100%) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.34) !important;
+    border-radius: 12px !important;
+    backdrop-filter: blur(12px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
+    box-shadow:
+      0 6px 20px rgba(168, 85, 247, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
+    transition: filter 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease !important;
+  }
+
+  button:hover:not(:disabled),
+  .v4-tools button:hover:not(:disabled),
+  .v4-panel button:hover:not(:disabled),
+  .galli-gift-btn:hover,
+  .mobile-support-btn:hover,
+  .galli-upload-label:hover,
+  #faceStickerButton:hover,
+  #previousCornerBtn:hover,
+  #gamesBtn:hover:not(:disabled),
+  #confirmEntryBtn:hover:not(:disabled),
+  .gsoon-btn:hover {
+    background: linear-gradient(135deg, #8b5cf6 0%, #d946ef 52%, #f472b6 100%) !important;
+    border-color: rgba(255, 255, 255, 0.55) !important;
+    box-shadow:
+      0 8px 24px rgba(236, 72, 153, 0.38),
+      inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+    transform: translateY(-1px);
+  }
+
   /* Transparent frosted glass GET PRO button */
   #galliGetProBtn,
   .galli-get-pro,
@@ -1463,64 +1452,9 @@ footer{color:#b9a9ce}
   #galliIntroBanner > .galli-get-pro:hover {
     background: rgba(255, 255, 255, 0.14) !important;
     border-color: rgba(255, 255, 255, 0.62) !important;
-    box-shadow:
-      0 10px 28px rgba(0, 0, 0, 0.55),
-      inset 0 1px 0 rgba(255, 255, 255, 0.5) !important;
     transform: translateY(-2px) !important;
   }
-  /* Transparent / glass buttons (no purple-pink) */
-button,
-.v4-tools button,
-.v4-panel button,
-.galli-gift-btn,
-.mobile-support-btn,
-.galli-upload-label,
-#faceStickerButton,
-#previousCornerBtn,
-#gamesBtn,
-#confirmEntryBtn,
-.gsoon-btn {
-  background: transparent !important;
-  color: #ffffff !important;
-  border: 1px solid rgba(255, 255, 255, 0.35) !important;
-  border-radius: 12px !important;
-  box-shadow: none !important;
-  backdrop-filter: blur(12px) saturate(140%) !important;
-  -webkit-backdrop-filter: blur(12px) saturate(140%) !important;
-  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease !important;
-}
 
-button:hover:not(:disabled),
-.v4-tools button:hover:not(:disabled),
-.v4-panel button:hover:not(:disabled),
-.galli-gift-btn:hover,
-.mobile-support-btn:hover,
-.galli-upload-label:hover,
-#faceStickerButton:hover,
-#previousCornerBtn:hover,
-#gamesBtn:hover:not(:disabled),
-#confirmEntryBtn:hover:not(:disabled),
-.gsoon-btn:hover {
-  background: rgba(255, 255, 255, 0.12) !important;
-  border-color: rgba(255, 255, 255, 0.5) !important;
-  box-shadow: none !important;
-  transform: translateY(-1px);
-}
-
-/* Stop / destructive — still transparent, slightly stronger border */
-.stop,
-#stopBtn.in-galli {
-  background: transparent !important;
-  border-color: rgba(255, 180, 180, 0.55) !important;
-}
-
-/* Next button */
-.next {
-  background: transparent !important;
-  border-color: rgba(255, 255, 255, 0.45) !important;
-}
-
-  /* Subtle tint shifts for destructive/stop and secondary states */
   .stop,
   #stopBtn.in-galli {
     background: linear-gradient(135deg, #6d28d9 0%, #be185d 55%, #e11d48 100%) !important;
@@ -1531,23 +1465,35 @@ button:hover:not(:disabled),
     background: linear-gradient(135deg, #9333ea 0%, #db2777 100%) !important;
     border-color: rgba(255, 255, 255, 0.45) !important;
   }
-</style>
+  </style>
+
   <style id="og-cursor-stomp-fix">
+  @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+    html:not(.og-native-cursor),
+    html:not(.og-native-cursor) :is(
+      body, body *, dialog, dialog *, [role="dialog"], [role="dialog"] *,
+      .galli-gift-panel, .galli-gift-panel *, .gsoon-overlay, .gsoon-overlay *,
+      .galli-pro-overlay, .galli-pro-overlay *, select, option
+    ) {
+      cursor: none !important;
+    }
+  }
+
   .galli-shoe-cursor {
     position: fixed !important;
     left: 0 !important;
     top: 0 !important;
+    width: 36px !important;
+    height: 58px !important;
     transform-origin: center center !important;
     will-change: transform !important;
   }
 
-  /* Disable the broken scale animation on the outer wrapper */
   .galli-shoe-cursor.stomp {
     animation: none !important;
     scale: none !important;
   }
 
-  /* Animate ONLY the inner image so the outer cursor never jumps */
   .galli-shoe-cursor.stomp img {
     transform-origin: center center !important;
     animation: galli-cursor-press-fixed 0.18s ease-out !important;
@@ -1558,7 +1504,7 @@ button:hover:not(:disabled),
     50%  { transform: scale(0.76); }
     100% { transform: scale(1); }
   }
-</style>
+  </style>
 </head>
 
 <body>
@@ -4015,8 +3961,6 @@ stickerSelect.addEventListener("change",()=>{
 })();
 </script>
 
-</body>
-</html>
 
 <style>
 @media (max-width: 600px) {
@@ -4113,3 +4057,5 @@ stickerSelect.addEventListener("change",()=>{
   }
 })();
 </script>
+</body>
+</html>
